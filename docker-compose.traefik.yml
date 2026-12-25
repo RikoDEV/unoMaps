@@ -1,0 +1,49 @@
+# HTTPS through a Traefik you already run, with attestation asked for. Add this file to every command:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.traefik.yml up -d
+#
+# Needs Docker Compose 2.24 or newer, and UNOMAPS_NODE_HOST, UNOMAPS_ISSUER_HOST and UNOMAPS_APP_DIGEST in .env.
+# Put Google's attestation status list in ./config/status.json (see the wiki page "Running a Server").
+
+x-labels: &traefik
+  traefik.enable: "true"
+  traefik.docker.network: ${TRAEFIK_NETWORK:-traefik}
+
+services:
+  issuer:
+    command:
+      - unomaps-issuer
+      - --listen=0.0.0.0:8788
+      - --data=/data
+      - --node=http://node:8787
+      - --require-attestation
+      - --app-digest=${UNOMAPS_APP_DIGEST:?set UNOMAPS_APP_DIGEST to the SHA-256 of your signing certificate}
+      - --revocation-list=/config/status.json
+    # Reached through Traefik only.
+    ports: !reset []
+    # The folder, not the file: a newer list put in its place is then seen.
+    volumes: ["./config:/config:ro"]
+    networks: [default, traefik]
+    labels:
+      <<: *traefik
+      traefik.http.routers.unomaps-issuer.rule: Host(`${UNOMAPS_ISSUER_HOST:?set UNOMAPS_ISSUER_HOST}`)
+      traefik.http.routers.unomaps-issuer.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.unomaps-issuer.tls: "true"
+      traefik.http.routers.unomaps-issuer.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.services.unomaps-issuer.loadbalancer.server.port: "8788"
+
+  node:
+    ports: !reset []
+    networks: [default, traefik]
+    labels:
+      <<: *traefik
+      traefik.http.routers.unomaps-node.rule: Host(`${UNOMAPS_NODE_HOST:?set UNOMAPS_NODE_HOST}`)
+      traefik.http.routers.unomaps-node.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.unomaps-node.tls: "true"
+      traefik.http.routers.unomaps-node.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.services.unomaps-node.loadbalancer.server.port: "8787"
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik}

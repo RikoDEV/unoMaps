@@ -17,8 +17,17 @@ report button. It counts only the phones of this node, not of its peers, and any
 
 ## Deploy
 
-`Dockerfile` builds one image with all the programs, and `compose.yaml` starts a node and an issuer from it to try
-out. `tools/build_truck_tiles.sh <extract.osm.pbf> <folder>` builds the routing tiles a lorry can be sent along.
+`Dockerfile` builds one image with all the programs, and [docker-compose.yml](../docker-compose.yml) starts a node and
+an issuer from it to try out. From the repository root:
+
+    cp .env.example .env          # and fill in UNOMAPS_CONTACT
+    docker compose up -d          # or add --build to build from this source
+
+CI publishes the image as `ghcr.io/rikodev/unomaps-server` (amd64): `edge` from every push to `main`, and `latest` and
+the version number from each release. For a server drivers can use, follow
+[Running a server](../docs/wiki/Running-a-Server.md).
+
+`tools/build_truck_tiles.sh <extract.osm.pbf> <folder>` builds the routing tiles a lorry can be sent along.
 
 ## Run
 From the repository root:
@@ -118,10 +127,10 @@ questions a minute from all phones together (photon 600, overpass 60, reviews 12
 not kept: no two traces are alike.
 
 ### Our own search and map database
-`compose.search.yaml` adds Photon and Overpass beside the node, so that no public server is asked and no ceiling is
+`docker-compose.search.yml` adds Photon and Overpass beside the node, so that no public server is asked and no ceiling is
 needed:
 
-    UNOMAPS_CONTACT=privacy@your.domain docker compose -f server/compose.yaml -f server/compose.search.yaml up --build
+    UNOMAPS_CONTACT=privacy@your.domain docker compose -f docker-compose.yml -f docker-compose.search.yml up --build
 
 The first start downloads Poland (GraphHopper's Photon dump, 0.9 GB; Geofabrik's extract, 2 GB) and builds both
 indexes; expect it to take hours and tens of GB. Other countries: `PHOTON_DUMP_URL`, `OVERPASS_PLANET_URL` and

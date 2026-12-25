@@ -1,4 +1,4 @@
-# Photon, the place search, with a ready-made index of one country. Used by compose.search.yaml.
+# Photon, the place search, with a ready-made index of one country. Used by docker-compose.search.yml.
 FROM eclipse-temurin:21-jre
 RUN apt-get update && apt-get install -y --no-install-recommends curl zstd && rm -rf /var/lib/apt/lists/*
 ADD --checksum=sha256:a89707c0045e4807b2a1180e132e68e108d998709f48b6c94b98a6e281f571a5 \
