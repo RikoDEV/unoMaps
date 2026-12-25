@@ -141,7 +141,7 @@ impl SectionRun {
         let gone = (inside.along / drawn_length(section) * section.length).min(section.length);
         let left = section.length - gone;
         let seconds = inside.entered_ms.map(|t| now_ms.saturating_sub(t) as f64 / 1_000.0);
-        let speed_over = |metres: f64, seconds: f64| (seconds > 3.0).then(|| (metres / seconds * 3.6) as u32);
+        let speed_over = |metres: f64, seconds: f64| (seconds > 3.0).then_some((metres / seconds * 3.6) as u32);
         let whole = seconds.and_then(|s| speed_over(gone, s));
         let partial = inside.entered_ms.is_none();
         let average = whole.or_else(|| {
@@ -154,7 +154,7 @@ impl SectionRun {
         let mut state = SectionState::Unknown;
         if let (Some(seconds), Some(limit)) = (seconds, limit) {
             let spare = section.length / (f64::from(limit) / 3.6) - seconds;
-            let possible = (spare > 0.0).then(|| (left / spare * 3.6) as u32);
+            let possible = (spare > 0.0).then_some((left / spare * 3.6) as u32);
             advise = possible.map(|x| x.min(limit)).or((left < 50.0).then_some(limit));
             let over = whole.is_some_and(|a| a > limit);
             state = if over && left >= 50.0 && possible.is_none_or(|x| x < limit / 2) {
