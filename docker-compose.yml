@@ -1,14 +1,16 @@
-# One operator's node and issuer, for trying out. Every server needs UNOMAPS_CONTACT, an address that is read:
+# One operator's node and issuer. Every server needs UNOMAPS_CONTACT, an address that is read: set it here or in a .env
+# file beside this one (see .env.example).
 #
-#   UNOMAPS_CONTACT=privacy@your.domain docker compose -f server/compose.yaml up --build
+#   docker compose up -d              the published image
+#   docker compose up -d --build      built from this source
 #
 # Not a production set-up: there is no TLS, and no attestation, so anyone can take any number of tokens (see
-# README.md). The relay is left out on purpose: it hides addresses only when someone else runs it.
+# server/README.md). The relay is left out on purpose: it hides addresses only when someone else runs it.
 
 x-server: &server
-  image: unomaps
+  image: ${UNOMAPS_IMAGE:-ghcr.io/rikodev/unomaps-server:latest}
   build:
-    context: ..
+    context: .
     dockerfile: server/Dockerfile
   restart: unless-stopped
 
@@ -18,7 +20,7 @@ services:
     command: [unomaps-issuer, --listen, "0.0.0.0:8788", --data, /data, --node, "http://node:8787"]
     environment: &environment
       UNOMAPS_CONTACT: ${UNOMAPS_CONTACT:?set UNOMAPS_CONTACT to an address that is read}
-    ports: ["8788:8788"]
+    ports: ["${UNOMAPS_ISSUER_PORT:-8788}:8788"]
     volumes: ["issuer:/data"]
 
   node:
@@ -29,7 +31,7 @@ services:
       <<: *environment
       # Optional, your own from openchargemap.org: what is at a charging station.
       UNOMAPS_OPENCHARGEMAP_KEY: ${UNOMAPS_OPENCHARGEMAP_KEY:-}
-    ports: ["8787:8787"]
+    ports: ["${UNOMAPS_NODE_PORT:-8787}:8787"]
     volumes: ["node:/data"]
 
 volumes:

@@ -13,14 +13,14 @@ jobs:
     name: Documentation links
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 .github/wiki.py check
 
   rust:
     name: Core and servers
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update && rustup default stable && rustup component add clippy
       - run: cargo test --workspace --locked
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -29,8 +29,8 @@ jobs:
     name: Android app
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
@@ -56,15 +56,18 @@ jobs:
       group: release
     permissions:
       contents: write
+    outputs:
+      # Empty when there was nothing to release.
+      version: ${{ steps.release.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Every commit and tag: the next version is read from them.
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
@@ -79,6 +82,7 @@ jobs:
           yes | "$manager" --licenses > /dev/null || true
           "$manager" "platforms;android-37.2" "ndk;30.0.16248370"
       - name: Release
+        id: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -94,3 +98,45 @@ jobs:
           --package @semantic-release/exec@8.0.1
           --package conventional-changelog-conventionalcommits@10.4.3
           semantic-release
+
+  docker:
+    name: Server image
+    needs: [rust, release]
+    # On pull requests the release is skipped and the image is only built.
+    if: ${{ !cancelled() && needs.rust.result == 'success' && needs.release.result != 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/rikodev/unomaps-server
+      VERSION: ${{ needs.release.outputs.version }}
+      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tags
+        id: tags
+        run: |
+          {
+            echo 'tags<<END'
+            echo "$IMAGE:edge"
+            if [ -n "$VERSION" ]; then
+              printf '%s\n' "$IMAGE:$VERSION" "$IMAGE:${VERSION%.*}" "$IMAGE:latest"
+            fi
+            echo END
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: env.PUSH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: server/Dockerfile
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.tags.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

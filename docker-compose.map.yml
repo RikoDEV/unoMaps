@@ -1,0 +1,67 @@
+# The router and the map's data beside the node: routes, speed limits, cameras, lorry limits and offline search.
+# Add this file to every command, after docker-compose.yml. Build the data once, then start:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.map.yml run --rm tiles
+#   docker compose -f docker-compose.yml -f docker-compose.map.yml run --rm import
+#   docker compose -f docker-compose.yml -f docker-compose.map.yml up -d
+#
+# Poland unless MAP_EXTRACT_URL names another extract. Map data is © OpenStreetMap contributors, ODbL.
+
+x-router: &router
+  image: unomaps-valhalla
+  build:
+    context: .
+    dockerfile: server/valhalla/Dockerfile
+  volumes: ["map:/map"]
+
+services:
+  # Downloads the extract and builds routing tiles from it.
+  tiles:
+    <<: *router
+    profiles: [build]
+    environment:
+      MAP_EXTRACT_URL: ${MAP_EXTRACT_URL:-https://download.geofabrik.de/europe/poland-latest.osm.pbf}
+      THREADS: ${MAP_BUILD_THREADS:-4}
+    command:
+      - bash
+      - -c
+      - >-
+        curl -fL -o /map/extract.osm.pbf "$$MAP_EXTRACT_URL"
+        && bash /opt/unomaps/build_truck_tiles.sh /map/extract.osm.pbf /map
+
+  valhalla:
+    <<: *router
+    restart: unless-stopped
+    command: [valhalla_service, /map/valhalla.json, "2"]
+
+  # Makes the node's files from the same extract. Asks the router for the average-speed sections.
+  import:
+    image: ${UNOMAPS_IMAGE:-ghcr.io/rikodev/unomaps-server:latest}
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    profiles: [build]
+    # The volume was made by the tiles step, which runs as root.
+    user: root
+    depends_on: [valhalla]
+    volumes: ["map:/map"]
+    command:
+      - sh
+      - -c
+      - >-
+        sleep 5
+        && unomaps-importer /map/extract.osm.pbf /map/cameras.json http://valhalla:8002
+        && unomaps-importer --restrictions /map/extract.osm.pbf /map/restrictions.json
+        && unomaps-importer --places /map/extract.osm.pbf /map/places
+
+  node:
+    environment:
+      UNOMAPS_VALHALLA: http://valhalla:8002
+      UNOMAPS_CAMERAS: /map/cameras.json
+      UNOMAPS_RESTRICTIONS: /map/restrictions.json
+      UNOMAPS_PLACES: /map/places
+      UNOMAPS_ROUTE_TILES: /map/tiles
+    volumes: ["map:/map:ro"]
+
+volumes:
+  map:

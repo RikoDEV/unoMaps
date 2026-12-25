@@ -11,4 +11,6 @@ keystore.properties
 __pycache__/
 # What a release is built into.
 /dist/
+.env
+/config/
 node_modules/

@@ -20,10 +20,10 @@ struct Args {
     #[arg(long = "peer")]
     peers: Vec<String>,
     /// The importer's output.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_CAMERAS")]
     cameras: Option<PathBuf>,
     /// Lorry limits, from `unomaps-importer --restrictions`.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_RESTRICTIONS")]
     restrictions: Option<PathBuf>,
     /// Declared drone flights, read again whenever the file changes.
     #[arg(long)]
@@ -36,7 +36,7 @@ struct Args {
     #[arg(long)]
     incidents: Option<String>,
     /// A Valhalla server: routes for phones, and refuses reports away from roads.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_VALHALLA")]
     valhalla: Option<String>,
     /// A Photon server, for place search on phones' behalf.
     #[arg(long)]
@@ -62,10 +62,10 @@ struct Args {
     #[arg(long = "limit", value_parser = limit)]
     limits: Vec<(String, u32)>,
     /// Valhalla's tile folder, for phones to download and route by where they have no connection.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_ROUTE_TILES")]
     route_tiles: Option<PathBuf>,
     /// The folder written by `unomaps-importer --places`, for phones to search where they have no connection.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_PLACES")]
     places: Option<PathBuf>,
     /// Phones that must have driven a piece of road before its traffic is shown.
     #[arg(long, default_value_t = 3)]

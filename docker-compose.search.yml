@@ -1,6 +1,6 @@
 # Our own place search (Photon) and map database (Overpass) beside the node, so that no public server is asked:
 #
-#   UNOMAPS_CONTACT=privacy@your.domain docker compose -f server/compose.yaml -f server/compose.search.yaml up --build
+#   UNOMAPS_CONTACT=privacy@your.domain docker compose -f docker-compose.yml -f docker-compose.search.yml up --build
 #
 # The first start downloads a country and builds both indexes, Poland unless told otherwise: about 3 GB to fetch, then
 # a good while and tens of GB of disk. Until they are ready, search and nearby places fail. Map data is
@@ -14,7 +14,7 @@ services:
               --limit, photon=0, --limit, overpass=0]
 
   photon:
-    build: photon
+    build: server/photon
     image: unomaps-photon
     restart: unless-stopped
     environment:
