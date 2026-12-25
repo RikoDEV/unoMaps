@@ -1,0 +1,14 @@
+.idea/
+*.iml
+*.apk
+*.aab
+*.jks
+*.keystore
+target/
+keystore.properties
+# Local experiments and their data, kept on this computer only.
+/spikes/
+__pycache__/
+# What a release is built into.
+/dist/
+node_modules/

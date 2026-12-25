@@ -1,0 +1,43 @@
+# Our own place search (Photon) and map database (Overpass) beside the node, so that no public server is asked:
+#
+#   UNOMAPS_CONTACT=privacy@your.domain docker compose -f server/compose.yaml -f server/compose.search.yaml up --build
+#
+# The first start downloads a country and builds both indexes, Poland unless told otherwise: about 3 GB to fetch, then
+# a good while and tens of GB of disk. Until they are ready, search and nearby places fail. Map data is
+# © OpenStreetMap contributors, ODbL.
+
+services:
+  node:
+    # Our own servers need no ceiling on how often they are asked.
+    command: [unomaps-node, --listen, "0.0.0.0:8787", --data, /data, --issuer, "http://issuer:8788",
+              --photon, "http://photon:2322", --overpass, "http://overpass/api/interpreter",
+              --limit, photon=0, --limit, overpass=0]
+
+  photon:
+    build: photon
+    image: unomaps-photon
+    restart: unless-stopped
+    environment:
+      PHOTON_DUMP_URL: ${PHOTON_DUMP_URL:-https://download1.graphhopper.com/public/europe/poland/photon-dump-poland-1.0-latest.jsonl.zst}
+      JAVA_OPTS: ${PHOTON_JAVA_OPTS:--Xmx4g}
+    volumes: ["photon:/data"]
+
+  overpass:
+    image: wiktorn/overpass-api
+    restart: unless-stopped
+    environment:
+      OVERPASS_MODE: init
+      OVERPASS_META: "no"
+      # The app asks what is around a point, never what is inside an area.
+      OVERPASS_USE_AREAS: "false"
+      OVERPASS_STOP_AFTER_INIT: "false"
+      OVERPASS_PLANET_URL: ${OVERPASS_PLANET_URL:-https://download.geofabrik.de/europe/poland-latest.osm.pbf}
+      OVERPASS_DIFF_URL: ${OVERPASS_DIFF_URL:-https://download.geofabrik.de/europe/poland-updates/}
+      # The download is a .pbf under the name of the format Overpass reads, so it is converted first.
+      OVERPASS_PLANET_PREPROCESS: >-
+        mv /db/planet.osm.bz2 /db/planet.osm.pbf && osmium cat -o /db/planet.osm.bz2 /db/planet.osm.pbf && rm /db/planet.osm.pbf
+    volumes: ["overpass:/db"]
+
+volumes:
+  photon:
+  overpass:

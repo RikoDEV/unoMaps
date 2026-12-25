@@ -1,0 +1,37 @@
+[package]
+name = "unomaps-core"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["lib", "cdylib"]
+name = "unomaps_core"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# Only for generating the Kotlin bindings, on the build machine.
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+base64 = "0.22"
+bhttp = "0.8"
+blind-rsa-signatures = "0.19"
+ed25519-dalek = "3.0.0"
+h3o = "0.11"
+ohttp = { version = "0.8", default-features = false, features = ["client", "rust-hpke"] }
+prost = "0.14"
+rand = "0.10.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.3"
+uniffi = "0.33"
+zkryptium = "0.9"
+
+[dev-dependencies]
+proptest = "1"
+ureq = "3"

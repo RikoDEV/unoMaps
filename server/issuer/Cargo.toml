@@ -1,0 +1,21 @@
+[package]
+name = "unomaps-issuer"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+unomaps-core.workspace = true
+anyhow = "1"
+axum = "0.8"
+clap = { version = "4", features = ["derive", "env"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.3"
+tokio = { version = "1", features = ["full"] }
+x509-parser = { version = "0.18", features = ["verify"] }
+unomaps-relay = { version = "0.1.0", path = "../relay" }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+
+[dev-dependencies]
+rcgen = "0.14"

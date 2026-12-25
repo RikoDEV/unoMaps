@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Held down on the app's icon. The latest saved places are added to these by Shortcuts.kt. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="drive"
+        android:icon="@mipmap/ic_shortcut_drive"
+        android:shortcutShortLabel="@string/shortcut_drive">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="pl.unomaps"
+            android:targetClass="pl.unomaps.MainActivity">
+            <extra android:name="drive" android:value="true" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:icon="@mipmap/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="pl.unomaps"
+            android:targetClass="pl.unomaps.MainActivity">
+            <extra android:name="ask" android:value="search" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="fuel"
+        android:icon="@mipmap/ic_shortcut_fuel"
+        android:shortcutShortLabel="@string/shortcut_fuel">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="pl.unomaps"
+            android:targetClass="pl.unomaps.MainActivity">
+            <extra android:name="ask" android:value="fuel" />
+        </intent>
+    </shortcut>
+</shortcuts>
