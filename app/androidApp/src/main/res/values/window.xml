@@ -1,0 +1,4 @@
+<resources>
+    <!-- What shows before the app draws: the colour of the map's land, so that nothing grey or black flashes by. -->
+    <color name="window">#f1f3f4</color>
+</resources>

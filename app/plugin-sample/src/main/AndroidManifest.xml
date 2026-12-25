@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Sample warnings" android:allowBackup="false">
+        <service android:name=".SampleService" android:exported="true">
+            <intent-filter>
+                <action android:name="pl.unomaps.PLUGIN" />
+            </intent-filter>
+        </service>
+        <activity android:name=".SampleSettings" android:exported="true" />
+    </application>
+</manifest>

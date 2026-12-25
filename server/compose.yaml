@@ -1,0 +1,37 @@
+# One operator's node and issuer, for trying out. Every server needs UNOMAPS_CONTACT, an address that is read:
+#
+#   UNOMAPS_CONTACT=privacy@your.domain docker compose -f server/compose.yaml up --build
+#
+# Not a production set-up: there is no TLS, and no attestation, so anyone can take any number of tokens (see
+# README.md). The relay is left out on purpose: it hides addresses only when someone else runs it.
+
+x-server: &server
+  image: unomaps
+  build:
+    context: ..
+    dockerfile: server/Dockerfile
+  restart: unless-stopped
+
+services:
+  issuer:
+    <<: *server
+    command: [unomaps-issuer, --listen, "0.0.0.0:8788", --data, /data, --node, "http://node:8787"]
+    environment: &environment
+      UNOMAPS_CONTACT: ${UNOMAPS_CONTACT:?set UNOMAPS_CONTACT to an address that is read}
+    ports: ["8788:8788"]
+    volumes: ["issuer:/data"]
+
+  node:
+    <<: *server
+    # Add --valhalla, --photon, --overpass, --reviews, --wikipedia, --cameras and --restrictions as you have them.
+    command: [unomaps-node, --listen, "0.0.0.0:8787", --data, /data, --issuer, "http://issuer:8788"]
+    environment:
+      <<: *environment
+      # Optional, your own from openchargemap.org: what is at a charging station.
+      UNOMAPS_OPENCHARGEMAP_KEY: ${UNOMAPS_OPENCHARGEMAP_KEY:-}
+    ports: ["8787:8787"]
+    volumes: ["node:/data"]
+
+volumes:
+  issuer:
+  node:

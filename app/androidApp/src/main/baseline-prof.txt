@@ -1,0 +1,8 @@
+HSPLpl/unomaps/**->**(**)**
+Lpl/unomaps/**;
+HSPLorg/maplibre/**->**(**)**
+Lorg/maplibre/**;
+HSPLuniffi/unomaps_core/**->**(**)**
+Luniffi/unomaps_core/**;
+HSPLcom/stadiamaps/ferrostar/core/**->**(**)**
+Lcom/stadiamaps/ferrostar/core/**;

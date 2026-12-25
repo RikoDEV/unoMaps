@@ -1,0 +1,28 @@
+[package]
+name = "unomaps-node"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+unomaps-core.workspace = true
+anyhow = "1"
+axum = "0.8"
+clap = { version = "4", features = ["derive", "env"] }
+flate2 = "1"
+futures-lite = "2"
+iroh = "1.7"
+iroh-gossip = "0.103"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.3"
+tokio = { version = "1", features = ["full"] }
+redb = "5"
+prost = "0.14"
+unomaps-relay = { version = "0.1.0", path = "../relay" }
+
+[dev-dependencies]
+proptest = "1"
+unomaps-issuer = { path = "../issuer" }
+unomaps-relay = { path = "../relay" }

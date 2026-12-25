@@ -1,0 +1,17 @@
+# The node, the token issuer, the relay and the importer in one image. Build from the repository root:
+#   docker build -f server/Dockerfile -t unomaps .
+FROM rust:1-bookworm AS build
+RUN apt-get update && apt-get install -y --no-install-recommends cmake
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY core core
+COPY server server
+RUN cargo build --release --locked -p unomaps-node -p unomaps-issuer -p unomaps-relay -p unomaps-importer
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 unomaps && mkdir /data && chown unomaps /data
+COPY --from=build /src/target/release/unomaps-node /src/target/release/unomaps-issuer \
+    /src/target/release/unomaps-relay /src/target/release/unomaps-importer /usr/local/bin/
+USER unomaps
+VOLUME /data

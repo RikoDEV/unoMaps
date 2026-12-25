@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The development servers speak plain HTTP, as they do to the debug build. -->
+    <application android:usesCleartextTraffic="true">
+        <profileable android:shell="true" />
+    </application>
+</manifest>

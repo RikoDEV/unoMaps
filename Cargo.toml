@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["core", "server/node", "server/issuer", "server/importer", "server/relay"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+unomaps-core = { path = "core" }
+
+# The signature maths is unusably slow unoptimised.
+[profile.dev.package."*"]
+opt-level = 3

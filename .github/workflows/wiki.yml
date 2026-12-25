@@ -1,0 +1,36 @@
+# Publishes docs/wiki as the repository's wiki. GitHub makes the wiki's repository only once it has a first page, so
+# switch the wiki on in the repository's settings and save any page by hand before the first run.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/wiki/**", ".github/wiki.py", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/wiki.py check
+          git clone "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/wiki" ||
+            { echo "::error::No wiki yet: switch it on and save a first page by hand."; exit 1; }
+          python3 .github/wiki.py build "$RUNNER_TEMP/wiki" "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          cd "$RUNNER_TEMP/wiki"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "From ${GITHUB_SHA}"
+          git push
