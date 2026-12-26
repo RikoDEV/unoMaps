@@ -5,7 +5,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -695,7 +694,7 @@ internal fun AheadCard(coming: List<Upcoming>, canAdd: (Place) -> Boolean, onAdd
                     }
                 }
             }
-            IconButton(onClose) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.cancel)) }
+            IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.cancel)) }
         }
     }
 }
@@ -799,7 +798,7 @@ private fun ColumnScope.Preview(
             FilledTonalIconButton({ options = true }, shapes = IconButtonDefaults.shapes()) {
                 Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.route_options))
             }
-            DropdownMenu(options, { options = false }) {
+            FloatingMenu(options, { options = false }) {
                 listOf(
                     Triple(R.string.avoid_tolls, navigator.avoidTolls, navigator::toggleAvoidTolls),
                     Triple(R.string.avoid_motorways, navigator.avoidMotorways, navigator::toggleAvoidMotorways),

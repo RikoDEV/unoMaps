@@ -17,6 +17,7 @@ class App : Application() {
         // Room for a city's worth of streets, so that where the user has been is drawn without the network. Before
         // anything touches the map library.
         DefaultMapRuntime.configure(MapRuntimeOptions.Standard) { maximumCacheSizeBytes = TILE_CACHE }
+        Appearance.load(this)
         Answers.init(cacheDir.resolve("answers"))
         warmUp(this)
         Backend.init(this)

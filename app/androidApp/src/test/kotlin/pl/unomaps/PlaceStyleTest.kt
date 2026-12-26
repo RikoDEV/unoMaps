@@ -35,4 +35,31 @@ class PlaceStyleTest {
         assertNull(unmarkedSource(unnamed(marked)))
         assertNull(unmarkedSource("""{"sources":{},"layers":[]}"""))
     }
+
+    @Test
+    fun `the black map is grey on black`() {
+        fun style(ground: String, water: String, road: String, wide: String) =
+            """{"layers":[{"id":"bg","type":"background","paint":{"background-color":"$ground"}},""" +
+                """{"id":"sea","type":"fill","source-layer":"water","paint":{"fill-color":"$water"}},""" +
+                """{"id":"road","type":"line","paint":{"line-color":["match",["get","class"],"motorway","$road","$ground"],"line-width":$wide}}]}"""
+        assertEquals(style("#000000", "#1f1f1f", "#ffffff", "2"), blackened(style("#333333", "#0f2a40", "#fff", "2")))
+    }
+
+    @Test
+    fun `a road darker than its ground is still seen, its edge is not`() {
+        fun style(ground: String, road: String, edge: String) =
+            """{"layers":[{"id":"bg","type":"background","paint":{"background-color":"$ground"}},""" +
+                """{"id":"a","type":"line","source-layer":"transportation","paint":{"line-color":"$road"}},""" +
+                """{"id":"a-casing","type":"line","source-layer":"transportation","paint":{"line-color":"$edge"}}]}"""
+        assertEquals(style("#000000", "#383838", "#000000"), blackened(style("#45516e", "#3c4357", "#222222")))
+    }
+
+    @Test
+    fun `colours are read as styles write them`() {
+        assertEquals(1.0, brightness("#fff")!!.first, 0.001)
+        assertEquals(0.2126, brightness("hsl(0, 100%, 50%)")!!.first, 0.001)
+        assertEquals(0.7152, brightness("rgb(0,255,0)")!!.first, 0.001)
+        assertEquals(0.5, brightness("rgba(0,0,0,0.5)")!!.second, 0.001)
+        assertNull(brightness("motorway"))
+    }
 }

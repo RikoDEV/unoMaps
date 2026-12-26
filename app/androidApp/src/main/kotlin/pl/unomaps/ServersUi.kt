@@ -3,6 +3,8 @@ package pl.unomaps
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -104,6 +106,7 @@ fun ServerOffer(community: Community, offer: ServerPair, onClose: () -> Unit) {
     }
     val taken = before
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         onDismissRequest = onClose,
         title = {
             val asking = if (taken == null) R.string.servers_offer_title else R.string.servers_taken_title
@@ -129,6 +132,7 @@ fun ServerOffer(community: Community, offer: ServerPair, onClose: () -> Unit) {
                         onClose()
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(if (taken == null) R.string.servers_use else R.string.servers_done)) }
         },
         dismissButton = {
@@ -137,6 +141,7 @@ fun ServerOffer(community: Community, offer: ServerPair, onClose: () -> Unit) {
                     taken?.let { use(it.first, it.second) }
                     onClose()
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(if (taken == null) R.string.servers_cancel else R.string.servers_undo)) }
         },
     )

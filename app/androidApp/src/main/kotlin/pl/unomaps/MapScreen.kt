@@ -6,6 +6,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.withFrameNanos
 import java.time.LocalDateTime
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.offset
@@ -427,11 +429,11 @@ fun MapScreen(
         ) {
             SearchBar(model.query, if (adding) R.string.search_stop else R.string.search_hint, model::openSearch) {
                 if (listing) {
-                    IconButton(onClick = { model.clear() }) {
+                    IconButton(onClick = { model.clear() }, shapes = IconButtonDefaults.shapes()) {
                         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.clear))
                     }
                 } else if (adding) {
-                    IconButton(onClick = { leaveAdding() }) {
+                    IconButton(onClick = { leaveAdding() }, shapes = IconButtonDefaults.shapes()) {
                         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.cancel))
                     }
                 } else {
@@ -612,8 +614,8 @@ fun MapScreen(
             Sheet(Modifier.align(Alignment.BottomCenter), handle = false) {
                 Text(stringResource(R.string.pick_on_map), Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = model::stopPicking, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel)) }
-                    Button(onClick = { model.dropPin(underPin()) }, modifier = Modifier.weight(1f)) {
+                    TextButton(onClick = model::stopPicking, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) }
+                    Button(onClick = { model.dropPin(underPin()) }, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(R.string.pick_this))
                     }
                 }

@@ -15,8 +15,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -76,7 +77,7 @@ fun openState(hours: String?): Pair<String, androidx.compose.ui.graphics.Color>?
 fun ResultsHeader(title: String, model: MapViewModel, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
-        FilledTonalIconButton(onClose) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.clear)) }
+        FilledTonalIconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.clear)) }
     }
     if (model.results.size < 2 && model.filters.isEmpty()) return
     val now = remember(model.results) { LocalDateTime.now() }
@@ -90,7 +91,7 @@ fun ResultsHeader(title: String, model: MapViewModel, onClose: () -> Unit) {
                 trailingIcon = { Icon(painterResource(R.drawable.ic_expand), null, Modifier.size(18.dp)) },
                 shape = CircleShape,
             )
-            DropdownMenu(ordering, { ordering = false }) {
+            FloatingMenu(ordering, { ordering = false }) {
                 ResultOrder.entries.forEach { order ->
                     DropdownMenuItem({ Text(stringResource(order.label)) }, { ordering = false; model.order(order) })
                 }
@@ -173,7 +174,7 @@ fun PlaceActions(
 ) {
     val context = LocalContext.current
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp), Arrangement.spacedBy(8.dp)) {
-        Button(onRoute) {
+        Button(onRoute, shapes = ButtonDefaults.shapes()) {
             Icon(
                 painterResource(if (action == R.string.directions) R.drawable.ic_directions else R.drawable.ic_s_add),
                 null, Modifier.padding(end = 8.dp).size(18.dp),
@@ -201,7 +202,7 @@ fun PlaceActions(
 /** The lists a place can be put on, and the way off them. */
 @Composable
 fun SaveMenu(open: Boolean, kept: Place?, close: () -> Unit, onSave: (SavedList?) -> Unit) {
-    DropdownMenu(open, close) {
+    FloatingMenu(open, close) {
         SavedList.entries.forEach { list ->
             DropdownMenuItem(
                 { Text(stringResource(list.label)) }, { close(); onSave(list) },
@@ -222,7 +223,7 @@ fun SaveMenu(open: Boolean, kept: Place?, close: () -> Unit, onSave: (SavedList?
 
 @Composable
 private fun ActionButton(label: Int, icon: Int, onClick: () -> Unit) {
-    FilledTonalButton(onClick) {
+    FilledTonalButton(onClick, shapes = ButtonDefaults.shapes()) {
         Icon(painterResource(icon), null, Modifier.padding(end = 8.dp).size(18.dp))
         Text(stringResource(label))
     }

@@ -23,6 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -142,13 +144,13 @@ fun SearchPage(model: MapViewModel, near: Point, from: Point?, hint: Int, onPlac
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
                 leadingIcon = {
-                    IconButton(onClick = { keyboard?.hide(); model.closeSearch() }) {
+                    IconButton(onClick = { keyboard?.hide(); model.closeSearch() }, shapes = IconButtonDefaults.shapes()) {
                         Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
                     }
                 },
                 trailingIcon = if (typed.isEmpty()) null else {
                     {
-                        IconButton(onClick = { model.type("", near) }) {
+                        IconButton(onClick = { model.type("", near) }, shapes = IconButtonDefaults.shapes()) {
                             Icon(painterResource(R.drawable.ic_close), stringResource(R.string.clear))
                         }
                     }
@@ -170,7 +172,7 @@ fun SearchPage(model: MapViewModel, near: Point, from: Point?, hint: Int, onPlac
                     items(earlier) { QueryRow(it, "", R.drawable.ic_s_clock, { submit(it) }) { model.type(it, near) } }
                     items(model.recent) { PlaceRow(it, from, "", onPlace) }
                     if (model.recent.isNotEmpty() || model.queries.isNotEmpty()) item {
-                        TextButton(model::forgetRecent, Modifier.padding(horizontal = 16.dp)) {
+                        TextButton(model::forgetRecent, modifier = Modifier.padding(horizontal = 16.dp), shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(R.string.forget_recent))
                         }
                     }
@@ -189,12 +191,12 @@ fun SearchPage(model: MapViewModel, near: Point, from: Point?, hint: Int, onPlac
                     }
                 }
                 item {
-                    HorizontalDivider(thickness = 8.dp, color = MaterialTheme.colorScheme.surfaceContainer)
+                    HorizontalDivider(thickness = 8.dp, color = MaterialTheme.colorScheme.surfaceContainerHigh)
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.pick_on_map)) },
                         leadingContent = { Box(Modifier.width(48.dp), Alignment.Center) { Icon(painterResource(R.drawable.ic_s_map), null) } },
                         trailingContent = {
-                            FilledTonalButton(onClick = { keyboard?.hide(); model.pickOnMap() }) {
+                            FilledTonalButton(onClick = { keyboard?.hide(); model.pickOnMap() }, shapes = ButtonDefaults.shapes()) {
                                 Text(stringResource(R.string.pick_map_button))
                             }
                         },
@@ -257,7 +259,7 @@ private fun QueryRow(words: String, typed: String, icon: Int, onClick: () -> Uni
             }
         },
         trailingContent = {
-            IconButton(onFill) { Icon(painterResource(R.drawable.ic_fill), stringResource(R.string.fill_search)) }
+            IconButton(onFill, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_fill), stringResource(R.string.fill_search)) }
         },
         modifier = Modifier.clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

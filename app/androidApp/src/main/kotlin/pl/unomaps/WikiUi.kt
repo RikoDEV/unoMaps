@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,7 +31,7 @@ fun AboutPlace(article: Article) {
     var whole by rememberSaveable(article.url) { mutableStateOf(false) }
     val context = LocalContext.current
     Surface(
-        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
     ) {
         Column(Modifier.animateContentSize()) {
@@ -43,7 +44,7 @@ fun AboutPlace(article: Article) {
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = if (whole) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
             )
-            TextButton({ context.browse(Uri.parse(article.url)) }, Modifier.padding(horizontal = 4.dp)) {
+            TextButton({ context.browse(Uri.parse(article.url)) }, modifier = Modifier.padding(horizontal = 4.dp), shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.wikipedia_source))
             }
         }

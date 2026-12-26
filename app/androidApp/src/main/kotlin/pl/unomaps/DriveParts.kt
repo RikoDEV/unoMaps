@@ -56,9 +56,13 @@ import uniffi.unomaps_core.Spot
 import uniffi.unomaps_core.Warning
 import uniffi.unomaps_core.categoryOf
 
-/** The teal of guidance banners, with a darker strip under it for lanes. */
-val Banner: Color get() = if (Rider.on) Color.Black else Color(0xFF00695C)
-val BannerStrip: Color get() = if (Rider.on) Color(0xFF262626) else Color(0xFF004F45)
+/** Guidance banners, with a darker strip under them for lanes. Dark enough for white by day and by night. */
+val Banner: Color
+    @Composable get() = with(MaterialTheme.colorScheme) {
+        if (Rider.on) Color.Black else if (surface.luminance() < 0.5f) primaryContainer else primary
+    }
+val BannerStrip: Color
+    @Composable get() = if (Rider.on) Color(0xFF262626) else lerp(Banner, Color.Black, 0.25f)
 val RouteColour: Color get() = if (Rider.on) Color(0xFFE5007D) else Color(0xFF3B2BDB)
 val RouteEdge: Color get() = if (Rider.on) Color.Black else Color(0xFF1E1580)
 

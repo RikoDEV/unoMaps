@@ -279,7 +279,13 @@ copy of it instead. Overpass was slow and at times did not
 answer during testing; nearby then falls back to search after 8 seconds, without opening hours or phone numbers.
 
 ## Design notes
-- The colours are the app's own teal, not the wallpaper's, so the map controls look the same on every phone.
+- `Appearance.kt` holds the theme (system, light, dark, AMOLED black, by the sun) and the accent: the phone's own
+  (Material You, from Android 12 on) or one of the presets, made from a hue with Material's tones. The motorcycle mode
+  has its own high contrast. Colours that mean something, such as warnings, traffic and the route, never change. On AMOLED black the
+  map itself is in greys (`blackened` in `MapStyle.kt`), so that these are all the colour there is. There are four grounds
+  (`levels`): the page, what floats, a card or menu, and what is set into a card. Use `surface`, `surfaceContainerLowest`,
+  `surfaceContainerHigh` and `surfaceContainerHighest` for them. Menus are frosted glass (`Glass.kt`):
+  `FloatingMenu`, or `GlassMenu` with a `MenuCard` for each group.
 - One Android module, and no Koin, Room or DataStore: what is kept on the phone is in SharedPreferences. Worth revisiting before an iOS version.
 
 ## Build

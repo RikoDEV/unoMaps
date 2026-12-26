@@ -157,6 +157,7 @@ private fun TripList(log: TripLog, onOpen: (Trip) -> Unit) {
     }
     if (clearing) {
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             onDismissRequest = { clearing = false },
             title = { Text(stringResource(R.string.trips_clear)) },
             text = { Text(stringResource(R.string.trips_clear_note)) },

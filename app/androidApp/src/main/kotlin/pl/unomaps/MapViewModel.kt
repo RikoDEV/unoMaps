@@ -18,8 +18,7 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
     val reviews = Reviews(app)
 
-    var theme by mutableStateOf(ThemeMode.entries.getOrElse(prefs.getInt("theme", 0)) { ThemeMode.System })
-        private set
+    val theme get() = Appearance.mode
 
     /** Where sunrise and sunset are worked out for. Rounded: the sun does not care about streets. */
     var sunAt by mutableStateOf(Point(52.0, 21.0))
@@ -81,11 +80,10 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     private fun text(id: Int) = getApplication<Application>().getString(id)
 
     fun choose(mode: ThemeMode) {
-        theme = mode
-        prefs.edit().putInt("theme", theme.ordinal).apply()
+        Appearance.choose(getApplication(), mode = mode)
     }
 
-    fun cycleTheme() = choose(ThemeMode.entries[(theme.ordinal + 1) % ThemeMode.entries.size])
+    fun cycleTheme() = choose(ThemeMode.shown[(ThemeMode.shown.indexOf(theme) + 1) % ThemeMode.shown.size])
 
     fun moveSun(to: Point) {
         sunAt = Point(to.lat.roundToInt().toDouble(), to.lon.roundToInt().toDouble())

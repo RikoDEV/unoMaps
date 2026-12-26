@@ -12,7 +12,9 @@ import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.Json
@@ -68,11 +70,12 @@ private fun bundled(context: Context, dark: Boolean) = own.getOrPut(dark) {
     context.assets.open("style-${if (dark) "dark" else "light"}.json").bufferedReader().use { it.readText() }
 }
 
-private fun style(drawn: String, pin: String?, look: MapLook, buildings: Boolean, marked: Boolean) =
-    made.getOrPut(listOf(drawn, pin, look, buildings, marked)) {
+private fun style(drawn: String, pin: String?, look: MapLook, buildings: Boolean, marked: Boolean, black: Boolean = false) =
+    made.getOrPut(listOf(drawn, pin, look, buildings, marked, black)) {
         val pointed = ours(drawn).let { if (pin == null) it else pinned(it, pin) }
         val kept = if (buildings && look.without.isEmpty()) pointed else thin(pointed, look, buildings)
-        if (marked) unnamed(kept) else kept
+        val named = if (marked) unnamed(kept) else kept
+        if (black) blackened(named) else named
     }
 
 /** Both of our own styles, worked out before the first screen asks for one. */
@@ -104,14 +107,84 @@ fun rememberStyle(dark: Boolean, look: MapLook, buildings: Boolean, marked: Bool
         }
     }
     val pin = (context as App).offline.pin
-    return remember(hosted, dark, pin, look, buildings, marked) {
-        style(hosted ?: bundled(context, dark), pin, look, buildings, marked)
+    val black = dark && Appearance.black
+    return remember(hosted, dark, pin, look, buildings, marked, black) {
+        style(hosted ?: bundled(context, dark), pin, look, buildings, marked, black)
     }
 }
 
 private const val PLACES = "poi"
 
 private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content
+
+private val Hex = Regex("#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
+private val Function = Regex("(rgb|hsl)a?\\(([^)]*)\\)")
+
+/** How bright a colour of a style looks, from 0 to 1, and how solid it is; null for what is no colour. */
+internal fun brightness(colour: String): Pair<Double, Double>? {
+    fun of(r: Double, g: Double, b: Double) = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    Hex.matchEntire(colour)?.groupValues?.get(1)?.let { digits ->
+        val each = digits.length / 3
+        val (r, g, b) = digits.chunked(each).map { (if (each == 1) it + it else it).toInt(16) / 255.0 }
+        return of(r, g, b) to 1.0
+    }
+    val (kind, inside) = Function.matchEntire(colour)?.destructured ?: return null
+    val parts = inside.split(',', ' ', '/').filter { it.isNotBlank() }
+        .map { (it.trim().trimEnd('%').toDoubleOrNull() ?: return null) / if (it.trim().endsWith("%")) 100 else 1 }
+    if (parts.size < 3) return null
+    val solid = parts.getOrElse(3) { 1.0 }
+    if (kind == "rgb") return of(parts[0] / 255, parts[1] / 255, parts[2] / 255) to solid
+    val (hue, saturation, light) = parts
+    fun channel(n: Int): Double {
+        val k = (n + hue / 30).mod(12.0)
+        return light - saturation * minOf(light, 1 - light) * maxOf(-1.0, minOf(k - 3, 9 - k, 1.0))
+    }
+    return of(channel(0), channel(8), channel(4)) to solid
+}
+
+/** The least a road is lit, of 255: some styles draw theirs darker than the ground. */
+private const val ROAD = 0x38
+
+/** Water, which by its brightness alone could not be told from a park. */
+private const val WATER = "#1f1f1f"
+
+/**
+ * The style in greys on true black: what was as dark as its ground is off, and the rest is as much brighter than black
+ * as it was than the ground. Whatever is in colour on such a map is ours: the route, traffic and warnings.
+ */
+internal fun blackened(style: String): String {
+    val all = Json.parseToJsonElement(style).jsonObject
+    val layers = all.getValue("layers").jsonArray.map { it.jsonObject }
+    val ground = layers.firstOrNull { it.text("type") == "background" }?.get("paint")?.jsonObject
+        ?.text("background-color")?.let(::brightness)?.first ?: 0.0
+    fun grey(value: JsonElement, least: Int): JsonElement = when (value) {
+        is JsonArray -> JsonArray(value.map { grey(it, least) })
+        is JsonObject -> JsonObject(value.mapValues { grey(it.value, least) })
+        is JsonPrimitive -> value.takeIf { it.isString }?.let { brightness(it.content) }?.let { (bright, solid) ->
+            val level = (((bright - ground) / (1 - ground)).coerceIn(0.0, 1.0) * 255).roundToInt().coerceAtLeast(least)
+            JsonPrimitive(
+                if (solid < 1) "rgba($level,$level,$level,$solid)" else "#" + level.toString(16).padStart(2, '0').repeat(3),
+            )
+        } ?: value
+    }
+    return JsonObject(
+        all + ("layers" to JsonArray(
+            layers.map { layer ->
+                val paint = layer["paint"]?.jsonObject ?: return@map layer
+                val water = layer.text("source-layer") in setOf("water", "waterway") && layer.text("type") != "symbol"
+                val road = layer.text("source-layer") == "transportation" && layer.text("type") == "line" &&
+                    layer.text("id")?.contains("casing") != true
+                JsonObject(
+                    layer + ("paint" to JsonObject(
+                        paint.mapValues { (name, value) ->
+                            if (!name.endsWith("-color")) value else if (water) JsonPrimitive(WATER) else grey(value, if (road) ROAD else 0)
+                        },
+                    )),
+                )
+            },
+        )),
+    ).toString()
+}
 
 /** The style with its text-only places put out of sight, for the app to draw them with marks instead. */
 internal fun unnamed(style: String): String {

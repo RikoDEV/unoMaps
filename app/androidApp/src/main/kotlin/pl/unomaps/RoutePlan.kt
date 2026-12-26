@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.drawBehind
@@ -81,13 +83,13 @@ fun WaypointCard(
     Surface(
         modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = if (onEdit == null) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
         shadowElevation = if (onEdit == null) 0.dp else 6.dp,
     ) {
         Column {
             Row(Modifier.padding(start = if (onBack == null) 16.dp else 0.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
                 if (onBack != null) {
-                    IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+                    IconButton(onBack, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
                 }
                 // A list that is only read lies in a page that scrolls by itself.
                 val scrolls = if (onEdit == null) Modifier else Modifier.verticalScroll(rememberScrollState())
@@ -141,7 +143,7 @@ fun WaypointCard(
                                     },
                                     Alignment.Center,
                                 ) { Icon(painterResource(R.drawable.ic_drag), stringResource(R.string.reorder_stop, name)) }
-                                IconButton({ onRemove(i) }) {
+                                IconButton({ onRemove(i) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(painterResource(R.drawable.ic_close), stringResource(R.string.remove_stop, name))
                                 }
                             }
@@ -173,7 +175,7 @@ fun WaypointCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(total.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    TextButton(onDone) { Text(stringResource(R.string.done)) }
+                    TextButton(onDone, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.done)) }
                 }
             }
         }

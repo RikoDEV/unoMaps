@@ -3,6 +3,8 @@ package pl.unomaps
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -80,6 +82,7 @@ fun PluginsPage(plugins: Plugins) {
     }
     asking?.let { plugin ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             onDismissRequest = { asking = null },
             title = { Text(stringResource(R.string.plugin_on_title, plugin.name)) },
             text = { Text(stringResource(R.string.plugin_on_text)) },
@@ -89,9 +92,10 @@ fun PluginsPage(plugins: Plugins) {
                         plugins.choose(plugin, PluginChoice(plugin.certificate))
                         asking = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(R.string.plugin_turn_on)) }
             },
-            dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(R.string.servers_cancel)) } },
+            dismissButton = { TextButton(onClick = { asking = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.servers_cancel)) } },
         )
     }
 }
