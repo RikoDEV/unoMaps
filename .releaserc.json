@@ -5,7 +5,8 @@
     ["@semantic-release/commit-analyzer", { "preset": "conventionalcommits" }],
     ["@semantic-release/release-notes-generator", { "preset": "conventionalcommits" }],
     ["@semantic-release/exec", {
-      "prepareCmd": "bash .github/release-build.sh ${nextRelease.version}",
+      "verifyReleaseCmd": "echo next=${nextRelease.version} >> \"$GITHUB_OUTPUT\"",
+      "prepareCmd": "bash .github/release-check.sh ${nextRelease.version}",
       "successCmd": "echo version=${nextRelease.version} >> \"$GITHUB_OUTPUT\""
     }],
     [

@@ -1,6 +1,7 @@
 package pl.unomaps
 
 import android.content.Context
+import android.text.format.DateUtils
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,20 @@ class OfflineAreas(private val app: Context) {
     /** The areas whose last download could not be finished. */
     var failed by mutableStateOf<Set<String>>(emptySet())
         private set
+
+    private var checked: Pair<List<Region>, List<Region>>? = null
+
+    /** Where the phone routes as well as the server: areas with every tile there, that are not old nor being renewed. */
+    fun routable(): List<Box> {
+        val now = regions
+        // The files are looked at once for each change of the areas, not for each question.
+        val whole = checked?.takeIf { it.first === now }?.second ?: now.filter { region ->
+            region.saved > 0 && region.tiles.isNotEmpty() &&
+                region.tiles.all { store.file(Held.Tiles, it)?.isFile == true }
+        }.also { checked = now to it }
+        val since = System.currentTimeMillis() - OLD_DAYS * DateUtils.DAY_IN_MILLIS
+        return whole.filter { it.saved > since && it.id !in progress && it.id !in failed }.map { it.box }
+    }
 
     /** The map's address the areas answer to; null to draw from the map server's newest. */
     var pin by mutableStateOf(store.pin)

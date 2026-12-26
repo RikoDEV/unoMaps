@@ -169,8 +169,13 @@ Settings → Offline maps downloads the map of an area with its routing data, pl
 truck limits. The map's address is dated, so the app keeps to the one its areas came
 from until "Update all" or the server drops it.
 
+Inside a downloaded area the phone's own router answers first, whether there is a connection or not: routes, which road
+the car is on, and the short questions about the road ahead (`LocalRouter.covers`). The areas must hold the country
+around the drive as well, be whole, and be less than 30 days old. The server is asked where they do not, when the phone
+cannot answer, and for a way round when jams add two minutes or more to the phone's route.
+
 When no server answers:
-- routes and the road under the car come from the phone's own router (valhalla-mobile), from the server's tiles
+- routes and the road under the car come from the phone's own router (valhalla-mobile) here too, from the server's tiles
   (`--route-tiles` on the node): no traffic, and as old as the download. Without tiles, only what is nearly straight
   ahead warns, with a chime rather than a voice
 - search, the nearby chips and the names of spots come from an SQLite index the phone builds from the node's lists of
@@ -318,5 +323,8 @@ storePassword=...
 keyAlias=...
 keyPassword=...
 ```
+
+With `-PperProcessor` there is an APK for each processor (about 31 MB for a phone) beside the universal one (about 56 MB).
+The published releases are built so.
 
 A release refuses plain HTTP, so give it servers with TLS: `-PvalhallaUrl=`, `-PnodeUrl=` and `-PissuerUrl=`.

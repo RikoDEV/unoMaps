@@ -36,8 +36,8 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 | `docs:`, `chore:`, `ci:`, `test:`, `refactor:` | none |
 
 A push to `main` that passes CI is released by [semantic-release](https://semantic-release.gitbook.io) as set in
-`.releaserc.json`: a tag and a GitHub release with notes. The release also carries a signed APK if the repository has
-these secrets:
+`.releaserc.json`: a tag and a GitHub release with notes. The version is worked out first, so that the release is built while
+the tests run; it is published only when they have all passed. It carries signed APKs if the repository has these secrets:
 
 | Secret | What |
 |---|---|

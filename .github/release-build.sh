@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# What a release carries: the signed APK, in dist/. Run by semantic-release (.releaserc.json) with the version.
+# What a release carries: the signed APKs, in dist/, one for each processor and one for all. Run by the workflow
+# (.github/workflows/ci.yml) with the version, before the tests are done; it is published only after them.
 #
 # Signed only when the four signing secrets are set. Without them the release has its notes and no APK: an unsigned one
 # cannot be installed. NODE_URL, ISSUER_URL and VALHALLA_URL are the servers built into the app, https in a release.
@@ -35,6 +36,10 @@ servers=()
 [ -n "${ISSUER_URL:-}" ] && servers+=("-PissuerUrl=$ISSUER_URL")
 [ -n "${VALHALLA_URL:-}" ] && servers+=("-PvalhallaUrl=$VALHALLA_URL")
 
-(cd app && ./gradlew :androidApp:assembleRelease "-PversionName=$version" "-PversionCode=$code" "${servers[@]}")
+(cd app && ./gradlew -PperProcessor :androidApp:assembleRelease "-PversionName=$version" "-PversionCode=$code" "${servers[@]}")
 mkdir dist
-cp app/androidApp/build/outputs/apk/release/androidApp-release.apk "dist/unoMaps-$version.apk"
+# All have the same version code, so a phone can go from one to another. The processor's name in the file's is what
+# updaters choose by.
+for apk in arm64-v8a x86_64 universal; do
+    cp "app/androidApp/build/outputs/apk/release/androidApp-$apk-release.apk" "dist/unoMaps-$version-$apk.apk"
+done
