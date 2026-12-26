@@ -22,7 +22,7 @@ class App : Application() {
         warmUp(this)
         Backend.init(this)
         Connection.init(this)
-        LocalRouter.init(this, offline.store.root(Held.Tiles))
+        LocalRouter.init(this, offline.store.root(Held.Tiles), offline::routable)
         PlaceIndex.init(offline.store.root(Held.Places))
         offline.resume()
     }

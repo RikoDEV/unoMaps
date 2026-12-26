@@ -62,7 +62,8 @@ import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Position
 
 /** How old an area may grow before it is said to be old. */
-private const val OLD_DAYS = 30
+/** An area older than this is said to be old, and is no longer routed over before the server is asked. */
+const val OLD_DAYS = 30
 
 /** A map tile takes about this much, and the fonts, which areas share, this: measured over Warsaw and around. */
 private const val BYTES_PER_TILE = 32_000L

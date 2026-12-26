@@ -424,9 +424,9 @@
     <string name="privacy_logs">Nasze oprogramowanie serwerowe nie zapisuje zapytań ani adresów. Firma, która hostuje serwer, może prowadzić własne dzienniki połączeń.</string>
     <string name="privacy_received">Co otrzymują nasze serwery</string>
     <string name="privacy_route">Wyznaczanie trasy</string>
-    <string name="privacy_route_text">Początek, cel i ustawienia trasy, ponownie przy każdym przeliczeniu. Dla ciężarówki także wymiary i masa zaokrąglone w górę oraz informacja o ładunku niebezpiecznym. Dla każdej trasy pobierane są też obszary mapy wzdłuż niej, aby pokazać zgłoszenia, i ponownie, gdy ją oglądasz lub nią jedziesz; widać stąd, którędy mniej więcej biegnie.</string>
+    <string name="privacy_route_text">Początek, cel i ustawienia trasy, ponownie przy każdym przeliczeniu. Dla ciężarówki także wymiary i masa zaokrąglone w górę oraz informacja o ładunku niebezpiecznym. Dla każdej trasy pobierane są też obszary mapy wzdłuż niej, aby pokazać zgłoszenia, i ponownie, gdy ją oglądasz lub nią jedziesz; widać stąd, którędy mniej więcej biegnie. W pobranym obszarze telefon sam wyznacza trasę: początek i cel wysyła tylko po to, by znaleźć objazd korka, albo gdy sam trasy nie znajdzie.</string>
     <string name="privacy_drive">Jazda</string>
-    <string name="privacy_drive_text">Obszary mapy wokół Ciebie (każdy ok. 250 km²), aby pobrać zgłoszenia, kamery, ruch, ograniczenia dla ciężarówek i zgłoszone loty dronów. Bez trasy także ostatnie pozycje, aby rozpoznać drogę, i krótkie zapytania o to, co jest przed Tobą. Raz na minutę podczas jazdy telefon zaznacza też, w którym obszarze jest, bez żadnego identyfikatora, aby policzyć kierowców w pobliżu; znacznik znika po 3 minutach.</string>
+    <string name="privacy_drive_text">Obszary mapy wokół Ciebie (każdy ok. 250 km²), aby pobrać zgłoszenia, kamery, ruch, ograniczenia dla ciężarówek i zgłoszone loty dronów. Bez trasy także ostatnie pozycje, aby rozpoznać drogę, i krótkie zapytania o to, co jest przed Tobą. W pobranym obszarze telefon odpowiada na nie sam. Raz na minutę podczas jazdy telefon zaznacza też, w którym obszarze jest, bez żadnego identyfikatora, aby policzyć kierowców w pobliżu; znacznik znika po 3 minutach.</string>
     <string name="privacy_search">Wyszukiwanie i miejsca</string>
     <string name="privacy_search_text">Wpisany tekst i pozycja zaokrąglona do ok. 1 km. Po długim naciśnięciu mapy lub pytaniu o okolicę: dokładnie ten punkt albo ten obszar. Podczas nawigacji lub dodawania przystanku: linia trasy przed Tobą, aby znaleźć na niej stacje paliw, MOP-y, bramki opłat i inne miejsca.</string>
     <string name="privacy_reports">Zgłoszenia i głosy</string>
@@ -538,7 +538,7 @@
     <string name="offline_too_big">Za duży jak na jeden obszar. Przybliż mapę.</string>
     <string name="offline_download">Pobierz</string>
     <string name="offline_area">Obszar %d</string>
-    <string name="offline_note">Pobrany obszar ma mapę, trasy, miejsca do wyszukania, fotoradary i ograniczenia dla ciężarówek. Bez połączenia wyszukiwanie jest prostsze, a trasa nie uwzględnia ruchu. Pobierając, mówisz serwerowi map i swojemu węzłowi, który obszar wybrano.</string>
+    <string name="offline_note">Pobrany obszar ma mapę, trasy, miejsca do wyszukania, fotoradary i ograniczenia dla ciężarówek. Trasy w nim telefon wyznacza sam, bez serwera; pyta go tylko o objazd korka. Bez połączenia wyszukiwanie jest prostsze, a trasa nie uwzględnia ruchu. Pobierając, mówisz serwerowi map i swojemu węzłowi, który obszar wybrano.</string>
     <string name="privacy_download">Pobrane mapy</string>
     <string name="privacy_download_text">Tylko gdy pobierzesz obszar: serwer map dostaje zapytanie o całą jego mapę, a nasz serwer o dane do tras i wyszukiwania, fotoradary i ograniczenia dla ciężarówek w jego częściach (każda ok. 250 km²).</string>
     <string name="shortcut_drive">Jazda</string>

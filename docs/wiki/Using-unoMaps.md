@@ -28,7 +28,8 @@ Mapped limits are incomplete: **obey the signs.**
 
 ## Without a connection
 
-**Settings → Offline maps** downloads an area: map, routes, places, cameras and truck limits. Without a connection there
+**Settings → Offline maps** downloads an area: map, routes, places, cameras and truck limits. Routes inside it are
+made on the phone, so start and destination are not sent, except to find a way round a jam. Without a connection there
 is no traffic or live reports, search is simpler, and only the downloaded area is found.
 
 ## Plugins

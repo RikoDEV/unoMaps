@@ -109,8 +109,8 @@ object Backend {
     /**
      * The answer to `path`, sent `body` if there is one; one had lately is given again without asking anybody. In a
      * debug build a node that cannot help is passed over and the service asked `direct`, so that the app can be worked
-     * on without one; a released app never does that. What a router is asked, the phone answers itself when nobody else
-     * does and it holds the tiles.
+     * on without one; a released app never does that. What a router is asked, the phone answers itself where it holds
+     * the country around, unless `server` says to ask one all the same, and also when nobody else does.
      */
     suspend fun ask(
         path: String,
@@ -118,19 +118,28 @@ object Backend {
         type: String = "application/json",
         /** Told whether the phone itself answered. */
         byPhone: (Boolean) -> Unit = {},
+        server: Boolean = false,
         direct: suspend () -> String,
     ): String {
+        val held = !server && body != null && LocalRouter.covers(path, body)
+        if (held) try {
+            return LocalRouter.answer(path, body).also { byPhone(true) }
+        } catch (unanswered: IOException) {
+            Log.w("unoMaps", "the phone could not answer, so the server is asked", unanswered)
+        }
         val cache = Answers.kept
-        val (kind, fresh) = freshFor(path) ?: return asked(path, body, type, byPhone, direct)
-        if (cache == null) return asked(path, body, type, byPhone, direct)
+        val (kind, fresh) = freshFor(path) ?: return asked(path, body, type, byPhone, !held, direct)
+        if (cache == null) return asked(path, body, type, byPhone, !held, direct)
         // The map database running out of time comes back as success with a part of the answer, which is not kept.
         return cache.get(kind, "$path\n${body.orEmpty()}", fresh, keep = { "runtime error" !in it.decodeToString() }) {
-            asked(path, body, type, byPhone, direct).toByteArray()
+            asked(path, body, type, byPhone, !held, direct).toByteArray()
         }.decodeToString()
     }
 
     private suspend fun asked(
-        path: String, body: String?, type: String, byPhone: (Boolean) -> Unit, direct: suspend () -> String,
+        path: String, body: String?, type: String, byPhone: (Boolean) -> Unit,
+        /** Whether the phone is still to be asked if nobody else answers. */
+        phone: Boolean, direct: suspend () -> String,
     ): String =
         try {
             val answer = nodes!!.ask(
@@ -147,7 +156,7 @@ object Backend {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (unanswered: Exception) {
-                if (body == null || path != "/v1/route" && path != "/v1/match") throw unanswered
+                if (!phone || body == null || path != "/v1/route" && path != "/v1/match") throw unanswered
                 LocalRouter.answer(path, body).also { byPhone(true) }
             }
         }

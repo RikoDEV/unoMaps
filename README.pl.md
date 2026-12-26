@@ -17,7 +17,8 @@ odcinkowe pomiary prędkości i ograniczenia dla ciężarówek. Bez kont, bez re
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/RikoDEV/unoMaps"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Pobierz przez Obtainium" height="80"></a>
 </p>
 
-<p align="center">Android 10 lub nowszy. Obtainium dba też o aktualizacje.</p>
+<p align="center">Android 10 lub nowszy. Na GitHubie wybierz dla telefonu plik <b>arm64-v8a</b>; <b>universal</b> pasuje do każdego
+obsługiwanego urządzenia, ale jest większy. Obtainium dba też o aktualizacje.</p>
 
 | ![Nawigacja z podpowiedzią pasów ruchu](docs/images/navigation.jpg) | ![Ostrzeżenie o policji podczas jazdy nocą](docs/images/police.jpg) | ![Średnia prędkość na odcinkowym pomiarze](docs/images/section-control.jpg) |
 |:---:|:---:|:---:|

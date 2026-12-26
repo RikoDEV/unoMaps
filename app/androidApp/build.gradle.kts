@@ -16,6 +16,12 @@ private val installedNdk: String? = run {
     sdk?.let { File(it, "ndk").listFiles().orEmpty().maxByOrNull { dir -> dir.name }?.name }
 }
 
+// The processors the Rust core is built for; libraries that carry more are cut to these.
+private val processors = listOf("arm64-v8a", "x86_64")
+
+// With -PperProcessor there is an APK for each processor beside the one for all: native code is most of the app.
+private val perProcessor = providers.gradleProperty("perProcessor").isPresent
+
 private val OPENFREEMAP = "https://tiles.openfreemap.org"
 
 android {
@@ -27,8 +33,8 @@ android {
     defaultConfig {
         applicationId = "pl.unomaps"
         minSdk = 29
-        // The processors the Rust core is built for; libraries that carry more are cut to these.
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // Gradle takes either this or a split by processor.
+        if (!perProcessor) ndk { abiFilters += processors }
         targetSdk = 36
         // A release sets both (.github/release-build.sh).
         versionCode = providers.gradleProperty("versionCode").map(String::toInt).getOrElse(1)
@@ -87,6 +93,16 @@ android {
             initWith(getByName("debug"))
             matchingFallbacks += "debug"
         }
+    }
+    if (perProcessor) {
+        splits.abi {
+            isEnable = true
+            reset()
+            include(*processors.toTypedArray())
+            isUniversalApk = true
+        }
+        // The one for all would otherwise take every processor its libraries know.
+        packaging.jniLibs.excludes += listOf("armeabi", "armeabi-v7a", "x86", "mips", "mips64", "riscv64").map { "lib/$it/**" }
     }
     buildFeatures {
         compose = true

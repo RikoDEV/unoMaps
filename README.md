@@ -17,7 +17,8 @@ sections and truck limits. No accounts, no advertising, and servers anyone can r
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/RikoDEV/unoMaps"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80"></a>
 </p>
 
-<p align="center">Android 10 or newer. Obtainium also keeps the app up to date.</p>
+<p align="center">Android 10 or newer. On GitHub, take the <b>arm64-v8a</b> file for a phone; <b>universal</b> fits every supported device
+but is larger. Obtainium also keeps the app up to date.</p>
 
 | ![Turn-by-turn navigation with lane guidance](docs/images/navigation.jpg) | ![A police warning while driving at night](docs/images/police.jpg) | ![Average speed in a section-control zone](docs/images/section-control.jpg) |
 |:---:|:---:|:---:|

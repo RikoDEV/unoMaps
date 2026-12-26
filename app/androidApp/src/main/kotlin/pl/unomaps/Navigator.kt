@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import uniffi.ferrostar.CourseFiltering
 import uniffi.ferrostar.GeographicCoordinate
@@ -67,6 +68,9 @@ import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
 
 /** As many stops as a drive can have before its destination. */
 const val MAX_STOPS = 5
+
+/** Jams that add this much are worth looking for a way round. */
+private const val JAMMED_SECONDS = 120
 
 class Navigator(private val app: Application) {
     private val scope = MainScope()
@@ -89,7 +93,7 @@ class Navigator(private val app: Application) {
     /** Lanes and direction signs, read from the route answers before the library drops them. */
     @Volatile private var turns: List<Turn> = emptyList()
 
-    /** The latest route came from the phone's own router, which knows nothing of traffic. */
+    /** The latest route was made on the phone, and nobody could be asked about traffic on it. */
     var routedByPhone by mutableStateOf(false)
         private set
 
@@ -97,10 +101,12 @@ class Navigator(private val app: Application) {
         OkHttpClient.Builder().callTimeout(Duration.ofSeconds(20)).build().toOkHttpClientProvider()
     }
     private val http = object : HttpClientProvider {
-        private suspend fun ask(asked: RouteRequest.HttpPost, sent: String): Pair<IResponse, ByteArray?> {
+        private suspend fun ask(
+            asked: RouteRequest.HttpPost, sent: String, server: Boolean, byPhone: (Boolean) -> Unit,
+        ): Pair<IResponse, ByteArray?> {
             var direct: IResponse? = null
             val body = try {
-                Backend.ask("/v1/route", sent, byPhone = { routedByPhone = it }) {
+                Backend.ask("/v1/route", sent, byPhone = byPhone, server = server) {
                     val answer = network.call(asked.copy(body = sent.toByteArray()))
                     direct = answer
                     answer.bodyBytes()?.decodeToString().orEmpty()
@@ -119,7 +125,23 @@ class Navigator(private val app: Application) {
         override suspend fun call(request: RouteRequest): IResponse {
             val asked = request as RouteRequest.HttpPost
             var sent = asked.body.decodeToString().let { if (trucks.driving) keepOffRestricted(it) else it }
-            var (response, body) = ask(asked, sent)
+            var phone = false
+            var server = false
+            var (response, body) = ask(asked, sent, server) { phone = it }
+            var blind = false
+            if (phone) {
+                val jams = body?.let { jams(it.decodeToString()) }
+                blind = jams == null
+                // The phone knows no traffic: a way round a jam is the server's to find.
+                if (jams != null && jams >= JAMMED_SECONDS) {
+                    val (next, around) = ask(asked, sent, server = true) { phone = it }
+                    if (next.isSuccessful && around != null) {
+                        response = next
+                        body = around
+                        server = true
+                    }
+                }
+            }
             // A truck's route that drives into a mapped limit is asked for again, keeping away from the spot.
             // So is any route through a road that drivers or the roads authority say is closed.
             run {
@@ -134,13 +156,14 @@ class Navigator(private val app: Application) {
                     }
                     if (!away.addAll(found) || away.size > 30) break
                     val again = keepingAway(sent, away)
-                    val (next, without) = ask(asked, again)
+                    val (next, without) = ask(asked, again, server) { phone = it }
                     // No way around: keep what there was, and the summary says what it crosses.
                     if (!next.isSuccessful || without == null) break
                     response = next
                     body = without
                 }
             }
+            routedByPhone = phone && blind
             if (response.isSuccessful && body != null) {
                 try {
                     // Newest first; the cap keeps a day of re-routing from piling up.
@@ -156,6 +179,17 @@ class Navigator(private val app: Application) {
             }
         }
     }
+    /** Seconds the jams on the first route of an answer add to it; null if they cannot be told. */
+    private suspend fun jams(answer: String): Double? = try {
+        val first = JSONObject(answer).getJSONArray("routes").getJSONObject(0)
+        withTimeoutOrNull(5_000) {
+            routeWatch.jams(decodePolyline(first.getString("geometry")), first.getDouble("distance"), first.getDouble("duration"))
+        }
+    } catch (broken: JSONException) {
+        Log.w("unoMaps", "cannot check this route for jams", broken)
+        null
+    }
+
     private suspend fun closed(answer: String): List<Geo> {
         val answered = JSONObject(answer).optJSONArray("routes") ?: return emptyList()
         return (0 until answered.length()).flatMap { i ->
@@ -549,7 +583,7 @@ class Navigator(private val app: Application) {
     private suspend fun lookForFaster(trip: TripState.Navigating) {
         val now = SystemClock.elapsedRealtime()
         // A quicker way is looked for only where something is slowing this one, and not all the time.
-        if (routeWatch.delayAhead < 120 || now - lookedForFaster < 5 * 60_000 || others != null) return
+        if (routeWatch.delayAhead < JAMMED_SECONDS || now - lookedForFaster < 5 * 60_000 || others != null) return
         lookedForFaster = now
         val to = destination ?: return
         val routes = withContext(Dispatchers.IO) { core.getRoutes(trip.userLocation, waypoints(to)) }

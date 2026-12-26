@@ -58,8 +58,8 @@ class RouteWatch(private val plugins: () -> Plugins, private val community: () -
         return heard to area.sections.filter { it.shape.firstOrNull()?.let { at -> enforcementAllowed(at.lat, at.lon) } == true }
     }
 
-    /** Where drivers are slow along the route. Without a node there is nothing to say. */
-    private suspend fun slow(line: List<Point>): List<Slow> {
+    /** Where drivers are slow along the route; null without a node to say. */
+    private suspend fun slow(line: List<Point>): List<Slow>? {
         if (line.size < 2) return emptyList()
         val cells = withContext(Dispatchers.Default) { cellsAlong(line.map { Geo(it.lat, it.lon) }) }
         return try {
@@ -68,8 +68,17 @@ class RouteWatch(private val plugins: () -> Plugins, private val community: () -
             throw cancelled
         } catch (failed: Exception) {
             Log.w("unoMaps", "no traffic for the route", failed)
-            emptyList()
+            null
         }
+    }
+
+    /**
+     * Seconds that jams add to a route being planned, `metres` long and taking `seconds`; null if nobody could be asked.
+     */
+    suspend fun jams(line: List<Point>, metres: Double, seconds: Double): Double? {
+        val slow = slow(line) ?: return null
+        val (heard, _) = around(line)
+        return withContext(Dispatchers.Default) { obstacles(line, listOf(metres to seconds), heard, slow).delay() }
     }
 
     /** Where a route being planned runs into a closed road. */
@@ -81,7 +90,7 @@ class RouteWatch(private val plugins: () -> Plugins, private val community: () -
     suspend fun of(route: Route): Obstacles {
         val line = route.line()
         val (heard, sections) = around(line)
-        val slow = slow(line)
+        val slow = slow(line).orEmpty()
         return withContext(Dispatchers.Default) {
             obstacles(line, route.paces(), heard, slow).copy(measured = measuredOn(line, sections))
         }
@@ -111,7 +120,7 @@ class RouteWatch(private val plugins: () -> Plugins, private val community: () -
             driveLength = line.zipWithNext(::distanceMetres).sum()
         }
         val (heard, sections) = around(line)
-        val slow = slow(line)
+        val slow = slow(line).orEmpty()
         val pace = paces
         drive = withContext(Dispatchers.Default) {
             obstacles(line, pace, heard, slow).copy(measured = measuredOn(line, sections))

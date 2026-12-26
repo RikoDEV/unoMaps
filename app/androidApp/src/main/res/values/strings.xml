@@ -419,9 +419,9 @@
     <string name="privacy_logs">Our server software does not log requests or addresses. A company hosting a server may keep its own connection logs.</string>
     <string name="privacy_received">What our servers receive</string>
     <string name="privacy_route">Planning a route</string>
-    <string name="privacy_route_text">Start, destination and your route choices, again each time the route is planned anew. For a truck also its size and weight, rounded up, and whether it carries dangerous goods. The map areas along every route are requested too, for what is reported on it, and again while you look at it or drive it, which shows roughly where it goes.</string>
+    <string name="privacy_route_text">Start, destination and your route choices, again each time the route is planned anew. For a truck also its size and weight, rounded up, and whether it carries dangerous goods. The map areas along every route are requested too, for what is reported on it, and again while you look at it or drive it, which shows roughly where it goes. In an area you have downloaded, the phone plans the route itself: start and destination are then sent only to find a way round a jam or when the phone cannot find one.</string>
     <string name="privacy_drive">Driving</string>
-    <string name="privacy_drive_text">The map areas around you (each about 250 km²), to fetch reports, cameras, traffic, truck limits and declared drone flights. Without a route, also your latest positions, to tell which road you are on, and short route questions about what is ahead. Once a minute while driving, the phone also marks which area it is in, with no identifier, so that drivers nearby can be counted; the mark is forgotten after 3 minutes.</string>
+    <string name="privacy_drive_text">The map areas around you (each about 250 km²), to fetch reports, cameras, traffic, truck limits and declared drone flights. Without a route, also your latest positions, to tell which road you are on, and short route questions about what is ahead. In a downloaded area the phone answers these itself. Once a minute while driving, the phone also marks which area it is in, with no identifier, so that drivers nearby can be counted; the mark is forgotten after 3 minutes.</string>
     <string name="privacy_search">Search and places</string>
     <string name="privacy_search_text">What you type, with your position rounded to about 1 km. When you long-press the map or ask what is nearby: that exact point or the area. While you are navigating or adding a stop, the line of your route ahead, to find filling stations, rest areas, toll gates and other places on it.</string>
     <string name="privacy_reports">Reports and votes</string>
@@ -531,7 +531,7 @@
     <string name="offline_too_big">Too big for one area. Zoom in.</string>
     <string name="offline_download">Download</string>
     <string name="offline_area">Area %d</string>
-    <string name="offline_note">A downloaded area has the map, routes, places to search, speed cameras and truck limits. Without a connection search is simpler, and a route knows nothing of traffic. Downloading tells the map server and your node which area you chose.</string>
+    <string name="offline_note">A downloaded area has the map, routes, places to search, speed cameras and truck limits. Routes inside it are made on the phone, without the server; only a way round a jam is asked of it. Without a connection search is simpler, and a route knows nothing of traffic. Downloading tells the map server and your node which area you chose.</string>
     <string name="privacy_download">Downloaded maps</string>
     <string name="privacy_download_text">Only if you download an area: the map server is asked for all its map, and our server for the routing and search data, cameras and truck limits of its areas (each about 250 km²).</string>
     <string name="shortcut_drive">Drive</string>
