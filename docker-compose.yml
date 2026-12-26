@@ -36,6 +36,8 @@ services:
       UNOMAPS_DATA: /data
       UNOMAPS_ISSUERS: http://issuer:8788
       # Optional services: passed on when they are set in .env.
+      UNOMAPS_PHOTON:
+      UNOMAPS_OVERPASS:
       UNOMAPS_REVIEWS:
       UNOMAPS_WIKIPEDIA:
       UNOMAPS_INCIDENTS:

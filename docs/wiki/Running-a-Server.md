@@ -29,8 +29,8 @@ For a node and an issuer on your own domain, over HTTPS, behind [Traefik](https:
 
 ### 1. What you need
 
-- A Linux machine (amd64) with Docker Engine and Compose 2.24 or newer. For all of Poland, allow tens of GB of disk and
-  at least 8 GB of memory to build the map.
+- A Linux machine (amd64) with Docker Engine 25 and Compose 2.24, or newer. For all of Poland, allow tens of GB of disk
+  and at least 8 GB of memory to build the map, or use the [small server](#a-small-server) set-up.
 - Traefik already running there, on a Docker network, with an HTTPS entry point and a certificate resolver.
 - Two names that point to the machine, for example `node.example.org` and `issuer.example.org`.
 - A signing key for your own build of the app. Attestation accepts only the app signed with it.
@@ -123,10 +123,35 @@ Back up the `issuer` and `node` volumes: they hold the keys and the reports.
 - A relay limits requests by the caller's address. Behind a proxy every phone has the proxy's address, so raise
   `--per-second` and limit floods in Traefik instead.
 
+### A small server
+
+Building the road data takes far more memory than using it, and search of your own takes more still.
+`docker-compose.lite.yml` does neither: it takes road data built elsewhere, and asks public services for search. They see
+your server and what is searched for, never the phones. The node keeps answers for a while and limits how often it asks,
+but their fair-use rules apply, so this is for a small number of users.
+
+On a computer with Docker (Linux containers) and a copy of this repository, set
+`COMPOSE_FILE=docker-compose.yml:docker-compose.map.yml` and `UNOMAPS_CONTACT` in `.env`, then:
+
+```sh
+docker compose run --rm import                                 # builds the road data
+docker compose run --rm -v "${PWD}:/copy" tiles export         # writes unomaps-map.tar.gz here
+docker compose stop valhalla
+```
+
+Copy `unomaps-map.tar.gz` into the repository's folder on the server. In `.env` there, set
+`COMPOSE_FILE=docker-compose.yml:docker-compose.lite.yml:docker-compose.traefik.yml`, then:
+
+```sh
+docker compose up -d --force-recreate
+```
+
+For a newer map, run `docker compose run --rm tiles rebuild` on the computer first, then all of these again.
+
 ### Search and places nearby
 
-Without your own Photon and Overpass the node has no place search online. Add `:docker-compose.search.yml` to
-`COMPOSE_FILE` and run `docker compose up -d` again
+Without the small server's public services, the node needs its own Photon and Overpass for these: add
+`:docker-compose.search.yml` to `COMPOSE_FILE` and run `docker compose up -d` again
 ([more about it](../../server/README.md#our-own-search-and-map-database)).
 
 ## What is still missing
