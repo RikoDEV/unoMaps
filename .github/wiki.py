@@ -26,7 +26,7 @@ def anchors(page: pathlib.Path) -> set[str]:
 
 
 def documents() -> list[pathlib.Path]:
-    top = [ROOT / n for n in ("README.md", "CONTRIBUTING.md", "SECURITY.md", "app/README.md", "server/README.md")]
+    top = [ROOT / n for n in ("README.md", "README.pl.md", "CONTRIBUTING.md", "SECURITY.md", "app/README.md", "server/README.md")]
     return top + sorted((ROOT / "docs").rglob("*.md"))
 
 

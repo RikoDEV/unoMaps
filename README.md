@@ -2,6 +2,8 @@
   <img src="docs/images/logo.svg" alt="unoMaps" width="420">
 </h1>
 
+<p align="center"><b>English</b> · <a href="README.pl.md">Polski</a></p>
+
 **Maps and navigation for drivers in Poland, with anonymous road reports.** Speed cameras, police, hazards, average-speed
 sections and truck limits. No accounts, no advertising, and servers anyone can run.
 
@@ -10,9 +12,12 @@ sections and truck limits. No accounts, no advertising, and servers anyone can r
 
 ## Install
 
-Needs Android 10 or newer. Download the APK from [Releases](https://github.com/RikoDEV/unoMaps/releases), or get updates
-too with [Obtainium](https://github.com/ImranR98/Obtainium): choose **Add App** and paste
-`https://github.com/RikoDEV/unoMaps`.
+<p align="center">
+  <a href="https://github.com/RikoDEV/unoMaps/releases/latest"><img src="https://raw.githubusercontent.com/machiav3lli/oandbackupx/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Get it on GitHub" height="80"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/RikoDEV/unoMaps"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80"></a>
+</p>
+
+<p align="center">Android 10 or newer. Obtainium also keeps the app up to date.</p>
 
 | ![Turn-by-turn navigation with lane guidance](docs/images/navigation.jpg) | ![A police warning while driving at night](docs/images/police.jpg) | ![Average speed in a section-control zone](docs/images/section-control.jpg) |
 |:---:|:---:|:---:|
