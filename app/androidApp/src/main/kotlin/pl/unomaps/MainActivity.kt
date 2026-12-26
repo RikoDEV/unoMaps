@@ -258,7 +258,7 @@ private fun Context.followTheme(theme: ThemeMode) {
     getSystemService(UiModeManager::class.java).setApplicationNightMode(
         when (theme) {
             ThemeMode.Light -> UiModeManager.MODE_NIGHT_NO
-            ThemeMode.Dark -> UiModeManager.MODE_NIGHT_YES
+            ThemeMode.Dark, ThemeMode.Black -> UiModeManager.MODE_NIGHT_YES
             else -> UiModeManager.MODE_NIGHT_AUTO
         },
     )

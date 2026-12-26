@@ -1,7 +1,6 @@
 package pl.unomaps
 
 import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
 import android.net.Uri
 import android.text.format.DateUtils
@@ -26,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -168,7 +166,7 @@ private fun ReviewCard(review: Review, mine: Boolean, actions: List<Pair<Int, ()
     Surface(
         shape = MaterialTheme.shapes.large,
         color = if (mine) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-        else MaterialTheme.colorScheme.surfaceContainerLow,
+        else MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 16.dp)) {
@@ -187,8 +185,8 @@ private fun ReviewCard(review: Review, mine: Boolean, actions: List<Pair<Int, ()
                 }
                 var open by remember { mutableStateOf(false) }
                 Box {
-                    IconButton({ open = true }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more)) }
-                    DropdownMenu(open, { open = false }) {
+                    IconButton({ open = true }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more)) }
+                    FloatingMenu(open, { open = false }) {
                         actions.forEach { (label, act) ->
                             DropdownMenuItem({ Text(stringResource(label)) }, { open = false; act() })
                         }
@@ -224,7 +222,7 @@ fun ReviewsSection(
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
         score(reviews)?.let { Summary(it, reviews) }
         if (own == null) {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.rate_place), style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -273,11 +271,12 @@ fun ReviewsSection(
 @Composable
 private fun Ask(title: Int, text: Int, yes: Int, dismiss: () -> Unit, confirm: () -> Unit) {
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         onDismissRequest = dismiss,
         title = { Text(stringResource(title)) },
         text = { Text(stringResource(text)) },
-        confirmButton = { TextButton({ dismiss(); confirm() }) { Text(stringResource(yes)) } },
-        dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton({ dismiss(); confirm() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(yes)) } },
+        dismissButton = { TextButton(dismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -302,7 +301,7 @@ fun WriteReview(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.safeDrawingPadding().imePadding()) {
             Row(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClose) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.cancel)) }
+                IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.cancel)) }
                 Text(
                     place, Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleLarge,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -346,7 +345,7 @@ fun WriteReview(
                 }
                 // A review already published keeps the key it has.
                 if (before == null) {
-                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Row(
                             Modifier.toggleable(link, role = Role.Switch) {
                                 link = it
@@ -362,11 +361,11 @@ fun WriteReview(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Switch(link, null)
+                            OnOff(link)
                         }
                     }
                 }
-                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(
                             painterResource(R.drawable.ic_info), null, Modifier.size(20.dp),

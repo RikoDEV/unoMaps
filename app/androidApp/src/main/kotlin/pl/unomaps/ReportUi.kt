@@ -400,12 +400,14 @@ private fun Sides(other: Boolean, choose: (Boolean) -> Unit) {
             checked = !other,
             onCheckedChange = { choose(false) },
             shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            colors = toggleColours(),
             modifier = Modifier.weight(1f).heightIn(min = 56.dp),
         ) { Text(stringResource(R.string.report_my_side), style = MaterialTheme.typography.titleMedium) }
         ToggleButton(
             checked = other,
             onCheckedChange = { choose(true) },
             shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            colors = toggleColours(),
             modifier = Modifier.weight(1f).heightIn(min = 56.dp),
         ) { Text(stringResource(R.string.report_opposite), style = MaterialTheme.typography.titleMedium) }
     }

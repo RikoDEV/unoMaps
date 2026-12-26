@@ -10,6 +10,7 @@ import android.os.Process
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -111,6 +112,7 @@ fun DrivePermissions(navigator: Navigator, driving: Boolean) {
         prefs.edit { putLong(leave.refused, System.currentTimeMillis()) }
     }
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         onDismissRequest = ::refuse,
         icon = { Icon(painterResource(leave.icon), null) },
         title = { Text(stringResource(leave.title)) },

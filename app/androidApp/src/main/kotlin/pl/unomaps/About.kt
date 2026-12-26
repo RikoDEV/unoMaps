@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
@@ -195,7 +196,7 @@ fun LicencesPage(licence: String?, onOpen: (String) -> Unit) {
                 Text(library.name, style = MaterialTheme.typography.titleLargeEmphasized)
                 Text("${library.version} · ${library.licence}", color = MaterialTheme.colorScheme.primary)
                 library.url?.let { url ->
-                    FilledTonalButton(onClick = { links.openUri(url) }) { Text(stringResource(R.string.licence_source)) }
+                    FilledTonalButton(onClick = { links.openUri(url) }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.licence_source)) }
                 }
                 if (library.notices.isEmpty()) {
                     Text(stringResource(R.string.licence_none), style = MaterialTheme.typography.bodySmall)

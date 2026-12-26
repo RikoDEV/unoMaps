@@ -52,10 +52,11 @@ class Bubble(private val context: Context, private val scope: CoroutineScope, pr
     /** The colours of AppTheme that the bubble needs. */
     private class Palette(val card: Int, val ink: Int, val soft: Int, val onSoft: Int, val strong: Int, val onStrong: Int)
 
-    private fun palette() = if (navigator.dark) {
-        Palette(0xFF1F2423.toInt(), 0xFFE0E3E1.toInt(), 0xFF334B46.toInt(), 0xFFCCE8E1.toInt(), 0xFF5DDBC6.toInt(), 0xFF00382F.toInt())
-    } else {
-        Palette(Color.WHITE, 0xFF191C1B.toInt(), 0xFFCCE8E1.toInt(), 0xFF05201B.toInt(), 0xFF006B5C.toInt(), Color.WHITE)
+    private fun palette() = appColours(context, navigator.dark).let {
+        Palette(
+            it.surfaceContainerLowest.toArgb(), it.onSurface.toArgb(), it.secondaryContainer.toArgb(),
+            it.onSecondaryContainer.toArgb(), it.primary.toArgb(), it.onPrimary.toArgb(),
+        )
     }
 
     private fun text(size: Float, bold: Boolean = false) = TextView(context).apply {

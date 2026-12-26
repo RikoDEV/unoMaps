@@ -151,10 +151,11 @@ fun BasePlaces(style: String, dark: Boolean, onPick: ((Place) -> Unit)? = null) 
             }
         }
     }
-    val pins = PlaceLook.entries.associateWith { image(pinPainter(it, dark), DpSize(22.dp, 22.dp)) }
+    val grey = dark && Appearance.black
+    val pins = PlaceLook.entries.associateWith { image(pinPainter(it, dark, grey), DpSize(22.dp, 22.dp)) }
     // Names in the colour of their mark, paler on the dark map so that they can be read.
     val inks = PlaceLook.entries.associateWith {
-        const(if (dark) lerp(it.colour, Color.White, 0.5f) else lerp(it.colour, Color.Black, 0.15f))
+        const(if (grey) GreyInk else if (dark) lerp(it.colour, Color.White, 0.5f) else lerp(it.colour, Color.Black, 0.15f))
     }
     Anchor.Below({ it.id == "water-name" }) {
         SymbolLayer(
@@ -180,7 +181,7 @@ fun BasePlaces(style: String, dark: Boolean, onPick: ((Place) -> Unit)? = null) 
                 *COARSE.map { (look, names) -> case(names, inks.getValue(look)) }.toTypedArray(),
                 fallback = inks.getValue(PlaceLook.Town),
             ),
-            textHaloColor = const(if (dark) Color(0xFF17191D) else Color.White),
+            textHaloColor = const(if (grey) Color.Black else if (dark) Color(0xFF17191D) else Color.White),
             textHaloWidth = const(1.4.dp),
             textAnchor = const(SymbolAnchor.Top),
             textOffset = textOffset(0.em, 1.1.em),

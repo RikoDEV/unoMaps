@@ -1,5 +1,14 @@
 package pl.unomaps
 
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.colorResource
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.remember
 import androidx.compose.material3.TopAppBarDefaults
@@ -85,6 +94,25 @@ fun Group(title: Int? = null, fill: Rows.() -> Unit) {
 @Composable
 fun rowColours() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
 
+/** The switch of every row that has one; the row itself is what is tapped. */
+@Composable
+fun OnOff(on: Boolean) = Switch(
+    on, null,
+    thumbContent = {
+        Icon(painterResource(if (on) R.drawable.ic_check else R.drawable.ic_close), null, Modifier.size(SwitchDefaults.IconSize))
+    },
+)
+
+/** Of buttons lying on a row: the ones not chosen a little lighter or darker than it, never of another tint. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun toggleColours() = with(MaterialTheme.colorScheme) {
+    ToggleButtonDefaults.colors(
+        containerColor = onSurface.copy(alpha = 0.08f).compositeOver(surfaceContainerHigh), contentColor = onSurfaceVariant,
+        checkedContainerColor = primary, checkedContentColor = onPrimary,
+    )
+}
+
 /** An icon on one of Material's shapes, to tell the rows apart at a glance. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -136,7 +164,7 @@ fun TextSwitchRow(
         leadingContent = { RowIcon(icon) },
         supportingContent = { Text(supporting) },
         verticalAlignment = Alignment.CenterVertically,
-        trailingContent = { Switch(on, null) },
+        trailingContent = { OnOff(on) },
     ) { Text(label) }
 }
 
@@ -151,17 +179,7 @@ fun SwitchRow(
         leadingContent = { RowIcon(icon) },
         supportingContent = supporting?.let { { Text(stringResource(it)) } },
         verticalAlignment = Alignment.CenterVertically,
-        trailingContent = {
-            Switch(
-                on, null,
-                thumbContent = {
-                    Icon(
-                        painterResource(if (on) R.drawable.ic_check else R.drawable.ic_close), null,
-                        Modifier.size(SwitchDefaults.IconSize),
-                    )
-                },
-            )
-        },
+        trailingContent = { OnOff(on) },
     ) { Text(stringResource(label)) }
 }
 
@@ -221,8 +239,73 @@ fun <T> ButtonsRow(
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
                         modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                        colors = toggleColours(),
                         contentPadding = PaddingValues(horizontal = 4.dp),
                     ) { Text(name(option), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+        }
+    }
+}
+
+/** The themes side by side, each a sign over a word. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ThemeRow(shapes: ListItemShapes, chosen: ThemeMode, onChoose: (ThemeMode) -> Unit) {
+    val options = ThemeMode.shown
+    SegmentedListItem(shapes = shapes, colors = rowColours()) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            options.forEachIndexed { i, option ->
+                val name = stringResource(option.label)
+                ToggleButton(
+                    checked = option == chosen,
+                    onCheckedChange = { onChoose(option) },
+                    shapes = when (i) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton; contentDescription = name },
+                    colors = toggleColours(),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(painterResource(option.icon), null, Modifier.size(22.dp))
+                        Text(
+                            stringResource(option.short), Modifier.clearAndSetSemantics {}, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The colours to choose from, as spots of them in one line; the chosen one has a shape of its own. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun AccentRow(shapes: ListItemShapes, chosen: Accent, onChoose: (Accent) -> Unit) {
+    SegmentedListItem(shapes = shapes, colors = rowColours()) {
+        Row(Modifier.fillMaxWidth()) {
+            Accent.shown.forEach { accent ->
+                val on = accent == chosen
+                val name = stringResource(accent.label)
+                val fill = if (accent == Accent.System) colorResource(android.R.color.system_accent1_600) else accent.spot
+                // The finger has the whole share of the line, not only the spot.
+                Box(
+                    Modifier.weight(1f).height(48.dp)
+                        .selectable(on, interactionSource = null, indication = null, role = Role.RadioButton) { onChoose(accent) }
+                        .semantics { contentDescription = name },
+                    Alignment.Center,
+                ) {
+                    Box(
+                        Modifier.size(36.dp).background(fill, if (on) MaterialShapes.Cookie9Sided.toShape() else CircleShape),
+                        Alignment.Center,
+                    ) {
+                        val icon = if (on) R.drawable.ic_check else if (accent == Accent.System) R.drawable.ic_s_auto else null
+                        icon?.let { Icon(painterResource(it), null, Modifier.size(20.dp), tint = Color.White) }
+                    }
                 }
             }
         }
@@ -251,6 +334,7 @@ fun MarkerRow(shapes: ListItemShapes, chosen: MarkerStyle, onChoose: (MarkerStyl
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
                         modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                        colors = toggleColours(),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 14.dp),
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {

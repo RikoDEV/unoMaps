@@ -106,15 +106,8 @@ fun GeneralPage(navigator: Navigator) {
 fun MapPage(navigator: Navigator, model: MapViewModel) {
     val context = LocalContext.current
     Group(R.string.theme_title) {
-        ThemeMode.entries.forEach { mode ->
-            val glyph = when (mode) {
-                ThemeMode.System -> R.drawable.ic_s_auto
-                ThemeMode.Light -> R.drawable.ic_s_sun
-                ThemeMode.Dark -> R.drawable.ic_s_moon
-                ThemeMode.Auto -> R.drawable.ic_s_sunrise
-            }
-            row { ChoiceRow(it, mode.label, model.theme == mode, glyph) { model.choose(mode) } }
-        }
+        row { ThemeRow(it, model.theme, model::choose) }
+        row { AccentRow(it, Appearance.accent) { accent -> Appearance.choose(context, accent = accent) } }
     }
     Group(R.string.map_style) {
         MapLook.entries.forEach { look ->

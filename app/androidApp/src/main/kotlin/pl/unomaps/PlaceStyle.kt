@@ -71,17 +71,25 @@ fun lookOf(kind: String): PlaceLook {
     }
 }
 
+/** The sign and the name of a place on the black map, where only what matters is in colour. */
+internal val GreyInk = Color(0xFFB0B0B0)
+
 /**
  * A round pin: the look's colour, a white rim and its sign in white. On the dark map that would glare, so there it is
  * the other way round: a pale shade of the colour with a dark sign, in a rim of the night.
  */
-private class PinPainter(private val colour: Color, private val sign: Painter, private val dark: Boolean) : Painter() {
+private class PinPainter(
+    private val colour: Color, private val sign: Painter, private val dark: Boolean, private val grey: Boolean,
+) : Painter() {
     override val intrinsicSize = Size.Unspecified
 
     override fun DrawScope.onDraw() {
         val radius = size.minDimension / 2
-        val ink = if (dark) lerp(colour, Color.Black, 0.7f) else Color.White
-        if (dark) {
+        val ink = if (grey) GreyInk else if (dark) lerp(colour, Color.Black, 0.7f) else Color.White
+        if (grey) {
+            drawCircle(Color.Black, radius)
+            drawCircle(Color(0xFF303030), radius * 0.86f)
+        } else if (dark) {
             drawCircle(Color(0xFF17191D), radius)
             drawCircle(lerp(colour, Color.White, 0.45f), radius * 0.86f)
         } else {
@@ -98,9 +106,11 @@ private class PinPainter(private val colour: Color, private val sign: Painter, p
 }
 
 @Composable
-fun pinPainter(look: PlaceLook, dark: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f): Painter {
+fun pinPainter(
+    look: PlaceLook, dark: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f, grey: Boolean = false,
+): Painter {
     val sign = painterResource(look.icon)
-    return remember(look, sign, dark) { PinPainter(look.colour, sign, dark) }
+    return remember(look, sign, dark, grey) { PinPainter(look.colour, sign, dark, grey) }
 }
 
 /** The pin beside a place in a list. */
