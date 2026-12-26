@@ -44,6 +44,9 @@
     <string name="roundabout">Roundabout</string>
     <string name="navigating">Navigating</string>
     <string name="no_route">No route found</string>
+    <string name="no_internet">No internet</string>
+    <string name="no_server">Server not answering</string>
+    <string name="no_news">Showing only what is on this phone. New reports will not appear.</string>
     <string name="routing_failed">Could not reach the routing server. Check the connection and try again.</string>
     <string name="avoid_tolls">Avoid tolls</string>
     <string name="avoid_motorways">Avoid motorways</string>
@@ -608,6 +611,11 @@
     <string name="wikipedia_source">From Wikipedia, CC BY-SA 4.0</string>
     <string name="whole_trip">Whole trip: %1$s (%2$s)</string>
     <string name="done">Done</string>
+    <string name="pip_title">Small map window</string>
+    <string name="pip_note">Your route over other apps</string>
+    <string name="leave_missing">Not allowed in Android. Tap to allow it.</string>
+    <string name="pip_ask_title">Keep the route in view?</string>
+    <string name="pip_ask_text">Picture-in-picture is turned off for unoMaps. Allow it, and your route stays in a small window with the map when you open another app. Without it, there are only sounds and the notification.</string>
     <string name="overlay_ask_title">Keep unoMaps in reach?</string>
     <string name="overlay_ask_text">Allow it to show over other apps, and a floating button keeps your speed and reports at hand while you use another app. Without this, there are only sounds and the notification, and on a route a small window with the map.</string>
     <string name="overlay_ask_allow">Allow</string>

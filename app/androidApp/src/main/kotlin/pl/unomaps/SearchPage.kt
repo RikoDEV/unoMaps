@@ -154,6 +154,7 @@ fun SearchPage(model: MapViewModel, near: Point, from: Point?, hint: Int, onPlac
                     }
                 },
             )
+            ConnectionNote(Modifier.padding(horizontal = 12.dp))
             if (model.suggesting) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 32.dp))
 
             val words = words(typed)

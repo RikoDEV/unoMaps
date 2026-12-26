@@ -20,6 +20,7 @@ class App : Application() {
         Answers.init(cacheDir.resolve("answers"))
         warmUp(this)
         Backend.init(this)
+        Connection.init(this)
         LocalRouter.init(this, offline.store.root(Held.Tiles))
         PlaceIndex.init(offline.store.root(Held.Places))
         offline.resume()

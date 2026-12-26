@@ -4,7 +4,6 @@ import android.os.PowerManager
 import android.content.pm.PackageManager
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import uniffi.unomaps_core.Category
 import uniffi.unomaps_core.Reach
 
@@ -65,16 +63,22 @@ fun GeneralPage(navigator: Navigator) {
             }
         }
         row {
-            SwitchRow(it, R.string.bubble, settings.bubble, R.drawable.ic_s_bubble, R.string.bubble_note) { on ->
+            // On only when it can really show: the user flips a switch in the system settings for that.
+            val missing = rememberMissing(Leave.Overlay)
+            val note = if (settings.bubble && missing) R.string.leave_missing else R.string.bubble_note
+            SwitchRow(it, R.string.bubble, settings.bubble && !missing, R.drawable.ic_s_bubble, note) { on ->
                 navigator.change(settings.copy(bubble = on))
-                // Android has no dialog for this one: the user flips a switch in the system settings.
-                if (on && !Settings.canDrawOverlays(context)) {
-                    context.startActivity(
-                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
-                            .addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION),
-                    )
-                }
+                if (on && missing) Leave.Overlay.openSwitch(context)
             }
+        }
+        row {
+            // Android's own switch: there is nothing to turn on or off here.
+            val missing = rememberMissing(Leave.SmallWindow)
+            ActionRow(
+                it, stringResource(R.string.pip_title), { Leave.SmallWindow.openSwitch(context) },
+                stringResource(if (missing) R.string.leave_missing else R.string.pip_note),
+                leading = { RowIcon(R.drawable.ic_s_map) },
+            )
         }
         row {
             SwitchRow(it, R.string.screen_on, navigator.keepScreenOn, R.drawable.ic_s_sun, onChange = navigator::keepScreenOn)
