@@ -25,12 +25,13 @@ reports with a debug build of the app, not for drivers.
 
 ## Set up a server, step by step
 
-For a node and an issuer on your own domain, over HTTPS, behind [Traefik](https://traefik.io/traefik/).
+For a node and an issuer on your own domain, over HTTPS, behind [Traefik](https://traefik.io/traefik/). This builds the
+map on the server; [a small server](#a-small-server) is simpler and takes far less.
 
 ### 1. What you need
 
-- A Linux machine (amd64) with Docker Engine 25 and Compose 2.24, or newer. For all of Poland, allow tens of GB of disk
-  and at least 8 GB of memory to build the map, or use the [small server](#a-small-server) set-up.
+- A Linux machine (amd64) with Docker Engine 25 and Compose 2.24, or newer. Building all of Poland took 12 GB of memory
+  with 8 threads; allow tens of GB of disk.
 - Traefik already running there, on a Docker network, with an HTTPS entry point and a certificate resolver.
 - Two names that point to the machine, for example `node.example.org` and `issuer.example.org`.
 - A signing key for your own build of the app. Attestation accepts only the app signed with it.
@@ -125,13 +126,14 @@ Back up the `issuer` and `node` volumes: they hold the keys and the reports.
 
 ### A small server
 
-Building the road data takes far more memory than using it, and search of your own takes more still.
-`docker-compose.lite.yml` does neither: it takes road data built elsewhere, and asks public services for search. They see
-your server and what is searched for, never the phones. The node keeps answers for a while and limits how often it asks,
-but their fair-use rules apply, so this is for a small number of users.
+[deploy/docker-compose.yml](../../deploy/docker-compose.yml) is a whole server in one file, without a copy of this
+repository. It takes road data built on another computer, and asks public services for search. They see your server and
+what is searched for, never the phones. The node keeps answers for a while and limits how often it asks, but their
+fair-use rules apply, so this is for a small number of users. With all of Poland it wants 4 GB of memory and 20 GB of
+disk, Docker Engine 25 and Compose 2.24 or newer, and Traefik already running.
 
-On a computer with Docker (Linux containers) and a copy of this repository, set
-`COMPOSE_FILE=docker-compose.yml:docker-compose.map.yml` and `UNOMAPS_CONTACT` in `.env`, then:
+Build the road data on a computer with Docker (Linux containers), 16 GB of memory and a copy of this repository. In
+`.env` there set `COMPOSE_FILE=docker-compose.yml:docker-compose.map.yml` and `UNOMAPS_CONTACT`, then:
 
 ```sh
 docker compose run --rm import                                 # builds the road data
@@ -139,18 +141,25 @@ docker compose run --rm -v "${PWD}:/copy" tiles export         # writes unomaps-
 docker compose stop valhalla
 ```
 
-Copy `unomaps-map.tar.gz` into the repository's folder on the server. In `.env` there, set
-`COMPOSE_FILE=docker-compose.yml:docker-compose.lite.yml:docker-compose.traefik.yml`, then:
+On the server, in a folder of its own:
 
 ```sh
-docker compose up -d --force-recreate
+curl -fO https://raw.githubusercontent.com/RikoDEV/unoMaps/main/deploy/docker-compose.yml
 ```
 
-For a newer map, run `docker compose run --rm tiles rebuild` on the computer first, then all of these again.
+Change the settings at the top of that file, copy `unomaps-map.tar.gz` beside it, and start:
+
+```sh
+docker compose up -d
+```
+
+For a newer server, `docker compose pull node issuer && docker compose up -d`. For a newer map, run
+`docker compose run --rm tiles rebuild` on the computer, then the three commands above; replace the file on the server and
+run `docker compose up -d --force-recreate`.
 
 ### Search and places nearby
 
-Without the small server's public services, the node needs its own Photon and Overpass for these: add
+Except on a small server, which asks public services, the node needs its own Photon and Overpass for these: add
 `:docker-compose.search.yml` to `COMPOSE_FILE` and run `docker compose up -d` again
 ([more about it](../../server/README.md#our-own-search-and-map-database)).
 
