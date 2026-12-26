@@ -88,6 +88,7 @@ import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.image
 import org.maplibre.compose.interaction.ClickResult
+import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.SymbolLayer
@@ -202,13 +203,16 @@ fun RouteContent(
     // The small window has room for the route and its warnings only.
     PlaceLayers("along", if (small) emptyList() else along.map { it.place }, dark, size = 20.dp, named = false)
     ReportLayers(
-        navigator.watcher.area,
+        if (choosing) navigator.watcher.area.along(seen) else navigator.watcher.area,
         // Those along the whole route, as the chips count them: the area round the car ends long before it does.
         only = if (choosing) remember(seen) { seen?.found.orEmpty().map { it.heard } } else null,
     )
     // Above all else. Without a mark, the turn off the road into a stop looks like a mistake in the route.
     EndMarks(navigator.waypointList(), dark, small)
 }
+
+/** With the section control of a whole route: the area round the car ends long before the route does. */
+private fun Area.along(route: Obstacles?): Area = copy(sections = route?.measured.orEmpty().map { it.section })
 
 /** The route preview and the drive itself. Shown while the navigator has a destination. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -249,6 +253,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
     val scope = rememberCoroutineScope()
 
     val pose = remember { mutableStateOf<Pose?>(null) }
+    var facts by remember { mutableStateOf(emptyList<RoadFact>()) }
     val map = onSharedMap("route") {
         RouteContent(
             navigator, offered, current, choosing, destination, traffic, small = inPictureInPicture, dark,
@@ -350,6 +355,26 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
             places = !choosing && !inPictureInPicture,
             // A drag hands the map to the user; the re-centre button gives it back. On the map itself, not the whole
             // screen, so that a swipe on a card over it is not taken for one.
+            interactions = MapInteractions {
+                callbacks {
+                    click {
+                        onUnhandled { event ->
+                            facts = map.tapped(event)?.let { (at, reach) ->
+                                val area = navigator.watcher.area
+                                if (choosing) {
+                                    // As drawn: over a whole route, only what stands on it.
+                                    val offer = if (navigator.driving) navigator.routeWatch.drive
+                                    else navigator.routeWatch.offered[navigator.preview]
+                                    factsAt(at, reach, area.along(offer), traffic, offer?.found.orEmpty().map { it.heard })
+                                } else {
+                                    factsAt(at, reach, area, traffic)
+                                }
+                            }.orEmpty()
+                            ClickResult.Pass
+                        }
+                    }
+                }
+            },
             onDrag = { following = false },
         )
         // Drawn over the map, at the screen position the camera gives it.
@@ -423,6 +448,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                         navigator.overtakingBanned, look, onWrongLimit = navigator.watcher::wrongLimit
                     )
                 }
+                RoadFacts(facts, { facts = emptyList() })
             }
         }
 
@@ -442,6 +468,15 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                     )
                 },
                 onDone = if (navigator.driving) navigator::keepRoute else null,
+            )
+        }
+
+        // With no warnings to put it under, below the list of places.
+        if (!navigator.driving || others != null) {
+            RoadFacts(
+                facts, { facts = emptyList() },
+                column.align(Alignment.TopStart).padding(top = if (landscape) 0.dp else with(density) { cardHeight.toDp() })
+                    .padding(8.dp),
             )
         }
 

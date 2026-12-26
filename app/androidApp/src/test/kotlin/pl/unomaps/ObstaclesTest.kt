@@ -3,6 +3,8 @@ package pl.unomaps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import uniffi.unomaps_core.Geo
+import uniffi.unomaps_core.Section
 
 class ObstaclesTest {
     // North along a meridian: 0.01 degrees is some 1112 m.
@@ -70,5 +72,27 @@ class ObstaclesTest {
         val cut = pieces(1000, listOf(500), listOf(200..700))
         assertEquals(listOf(200 to false, 300 to true, 200 to true, 300 to false), cut)
         assertEquals(1000, cut.sumOf { it.first })
+    }
+
+    private fun section(vararg at: Pair<Double, Double>) =
+        Section("s", 90u, 5000.0, at.map { (lat, lon) -> Geo(lat, lon) })
+
+    @Test
+    fun sectionControlCountsFromWhereTheRouteJoinsIt() {
+        // Its corners are kilometres apart, and it begins well before the route does.
+        val on = measuredOn(line, listOf(section(51.97 to 21.0, 52.05 to 21.0))).single()
+        assertEquals(0.0, on.from, 250.0)
+        assertEquals(5560.0, on.to, 10.0)
+        val whole = measuredOn(line, listOf(section(52.02 to 21.0, 52.05 to 21.0))).single()
+        assertEquals(2224.0, whole.from, 10.0)
+        assertEquals(5560.0, whole.to, 10.0)
+    }
+
+    @Test
+    fun sectionControlOfAnotherWayIsNotTold() {
+        val backwards = section(52.05 to 21.0, 52.02 to 21.0)
+        val across = section(52.05 to 20.97, 52.05 to 21.03)
+        val beside = section(52.02 to 21.01, 52.05 to 21.01)
+        assertEquals(emptyList<Measured>(), measuredOn(line, listOf(backwards, across, beside)))
     }
 }

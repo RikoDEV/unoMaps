@@ -27,12 +27,14 @@ import androidx.compose.ui.unit.dp
 /** The order they are told in: what may stop the drive before what only concerns it. */
 private val Told = listOf("road_closed", "crash", "lane_blocked", "jam", "hazard", "police", "camera")
 
+private val Named = setOf("road_closed", "crash", "lane_blocked")
+
 /** What is reported on a route, counted by kind, and the minutes its jams cost. Nothing for a clear road. */
 @Composable
 fun ObstacleChips(seen: Obstacles, modifier: Modifier = Modifier) {
     val delay = seen.delay()
     // Traffic alone, with nothing reported, is still worth its minutes.
-    if (seen.found.isEmpty() && delay < 60) return
+    if (seen.found.isEmpty() && seen.measured.isEmpty() && delay < 60) return
     val counted = seen.found.groupingBy { obstacleGroup(it.heard.kind) }.eachCount()
     // Wrapped, not scrolled: a closure off the edge of the screen is a closure not seen.
     FlowRow(modifier.padding(vertical = 4.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) {
@@ -54,7 +56,27 @@ fun ObstacleChips(seen: Obstacles, modifier: Modifier = Modifier) {
                     stringResource(if (group == "hazard") R.string.category_hazards else kindLabel(kind)),
                     Modifier.size(16.dp),
                 )
-                Text(count.toString(), style = MaterialTheme.typography.labelLarge)
+                // What may stop the drive is named; the rest is known by its icon.
+                val name = if (group in Named) stringResource(kindLabel(kind)) else null
+                Text(
+                    listOfNotNull(name, count.takeIf { name == null || it > 1 }).joinToString(" × "),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+        if (seen.measured.isNotEmpty()) {
+            Chip(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface) {
+                // The colour it has on the map.
+                Icon(painterResource(R.drawable.ic_g_speed_camera), null, Modifier.size(16.dp), tint = SectionColour)
+                // The lowest of the limits: far below the road's own, it is most often roadworks.
+                val limit = seen.measured.mapNotNull { it.section.limit }.minOrNull()
+                Text(
+                    listOfNotNull(
+                        stringResource(R.string.section_title), formatDistance(seen.measured.sumOf { it.to - it.from }),
+                        limit?.let { stringResource(R.string.road_limit, it.toInt()) },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }

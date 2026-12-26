@@ -127,7 +127,7 @@ private const val MARGIN = 0.003
 /** How many results of a kind the map is moved to show at once. */
 private const val FRAMED = 10
 
-private fun Position.toPoint() = Point(latitude, longitude)
+internal fun Position.toPoint() = Point(latitude, longitude)
 
 private fun Point.toPosition() = Position(longitude = lon, latitude = lat)
 
@@ -179,6 +179,7 @@ fun MapScreen(
     var onScreen by remember { mutableStateOf<List<String>>(emptyList()) }
     val traffic = rememberTraffic(navigator.watcher.community, navigator.showTraffic, { onScreen }) { listOfNotNull(seen) }
     val pose = remember { mutableStateOf<Pose?>(null) }
+    var facts by remember { mutableStateOf(emptyList<RoadFact>()) }
     val map = onSharedMap("home") {
         // Before the pins, so that the car never hides a place.
         if (asDriving && !follow) CarLayer({ pose.value }, false)
@@ -402,8 +403,11 @@ fun MapScreen(
                         }
                     }
                     click {
-                        onUnhandled {
+                        onUnhandled { event ->
                             focus.clearFocus()
+                            // With a place open, a tap beside it only closes it.
+                            facts = if (model.selected != null) emptyList()
+                            else map.tapped(event)?.let { (at, reach) -> factsAt(at, reach, Area(), traffic) }.orEmpty()
                             model.select(null)
                             ClickResult.Pass
                         }
@@ -438,6 +442,7 @@ fun MapScreen(
                 }
             }
             ConnectionNote()
+            RoadFacts(facts, { facts = emptyList() })
             // The chips would only be in the way of what was searched for.
             if (model.query.isEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 val chipColors = FilterChipDefaults.elevatedFilterChipColors(
