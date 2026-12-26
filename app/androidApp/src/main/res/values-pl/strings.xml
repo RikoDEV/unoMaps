@@ -99,6 +99,14 @@
     <string name="map_credits">Autorzy danych mapy</string>
     <string name="drive_mode">Tryb jazdy</string>
     <string name="drive_notice">Pilnuję prędkości</string>
+    <string name="location_off">Lokalizacja jest wyłączona</string>
+    <string name="gps_vague">Słaby GPS, pozycja przybliżona</string>
+    <string name="road_average">Pomiar średniej prędkości na odcinku %1$s</string>
+    <string name="road_limit">limit %1$d km/h</string>
+    <string name="road_for">na odcinku %1$s</string>
+    <string name="road_about">około %1$d km/h</string>
+    <string name="traffic_free">Ruch płynny</string>
+    <string name="traffic_slow">Wolny ruch</string>
     <string name="waiting_for_gps">Czekam na GPS…</string>
     <string name="kind_police">Policja</string>
     <string name="kind_police_unmarked">Nieoznakowany radiowóz</string>

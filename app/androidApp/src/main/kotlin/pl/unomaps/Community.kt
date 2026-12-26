@@ -163,6 +163,7 @@ class Community(private val context: Context) {
         }
         return Area(
             spots = parts.flatMap { it.spots }.distinctBy { it.id },
+            sections = parts.flatMap { it.sections }.distinctBy { it.id },
             ends = parts.fold(emptyMap()) { all, part -> all + part.ends },
         )
     }

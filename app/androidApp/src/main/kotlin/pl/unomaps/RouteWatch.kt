@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uniffi.ferrostar.Route
 import uniffi.unomaps_core.Geo
+import uniffi.unomaps_core.Section
 import uniffi.unomaps_core.cellsAlong
 import uniffi.unomaps_core.enforcementAllowed
 
@@ -46,14 +47,15 @@ class RouteWatch(private val plugins: () -> Plugins, private val community: () -
     var driveLength = 0.0
         private set
 
-    private suspend fun heard(line: List<Point>): List<Heard> {
-        if (line.size < 2) return emptyList()
+    private suspend fun around(line: List<Point>): Pair<List<Heard>, List<Section>> {
+        if (line.size < 2) return emptyList<Heard>() to emptyList()
         val cells = withContext(Dispatchers.Default) { cellsAlong(line.map { Geo(it.lat, it.lon) }) }
         val area = community().inCells(cells).with(plugins().inCells(cells))
-        return area.spots.filter {
+        val heard = area.spots.filter {
             // Outside Poland police and camera reports are not shown.
             obstacleGroup(it.kind) !in setOf("police", "camera") || enforcementAllowed(it.at.lat, it.at.lon)
         }.map { Heard(it.id, it.kind, it.point, it.bearing, it.confirmed, area.ends[it.id]) }
+        return heard to area.sections.filter { it.shape.firstOrNull()?.let { at -> enforcementAllowed(at.lat, at.lon) } == true }
     }
 
     /** Where drivers are slow along the route. Without a node there is nothing to say. */
@@ -72,15 +74,17 @@ class RouteWatch(private val plugins: () -> Plugins, private val community: () -
 
     /** Where a route being planned runs into a closed road. */
     suspend fun closedOn(line: List<Point>): List<Point> {
-        val heard = heard(line)
+        val (heard, _) = around(line)
         return withContext(Dispatchers.Default) { closures(line, heard).map { it.heard.at } }
     }
 
     suspend fun of(route: Route): Obstacles {
         val line = route.line()
-        val heard = heard(line)
+        val (heard, sections) = around(line)
         val slow = slow(line)
-        return withContext(Dispatchers.Default) { obstacles(line, route.paces(), heard, slow) }
+        return withContext(Dispatchers.Default) {
+            obstacles(line, route.paces(), heard, slow).copy(measured = measuredOn(line, sections))
+        }
     }
 
     suspend fun look(routes: List<Route>) {
@@ -106,10 +110,12 @@ class RouteWatch(private val plugins: () -> Plugins, private val community: () -
             faster = null
             driveLength = line.zipWithNext(::distanceMetres).sum()
         }
-        val heard = heard(line)
+        val (heard, sections) = around(line)
         val slow = slow(line)
         val pace = paces
-        drive = withContext(Dispatchers.Default) { obstacles(line, pace, heard, slow) }
+        drive = withContext(Dispatchers.Default) {
+            obstacles(line, pace, heard, slow).copy(measured = measuredOn(line, sections))
+        }
         moved(left)
         return drive.found.filter { it.along > driveLength - left + 50 }
     }

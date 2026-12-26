@@ -34,7 +34,6 @@ import androidx.compose.runtime.snapshotFlow
 import com.stadiamaps.ferrostar.core.FerrostarCore
 import com.stadiamaps.ferrostar.core.NavigationState
 import com.stadiamaps.ferrostar.core.http.OkHttpClientProvider.Companion.toOkHttpClientProvider
-import com.stadiamaps.ferrostar.core.location.AndroidLocationProvider
 import com.stadiamaps.ferrostar.core.location.NavigationLocationProvider
 import com.stadiamaps.ferrostar.core.location.SimulatedLocationProvider
 import com.stadiamaps.ferrostar.core.location.toUserLocation
@@ -72,7 +71,7 @@ const val MAX_STOPS = 5
 class Navigator(private val app: Application) {
     private val scope = MainScope()
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val device = AndroidLocationProvider(app)
+    private val device = Positions(app)
     private val simulator = SimulatedLocationProvider()
     private val locations = NavigationLocationProvider(device, simulator)
     private val polish get() = Locale.getDefault().language == "pl"
@@ -441,6 +440,9 @@ class Navigator(private val app: Application) {
     /** The record of drives, kept on the phone. */
     val trips = TripLog(app)
     var cruising by mutableStateOf(false)
+        private set
+    /** The latest position is too rough to tell the road by. */
+    var vague by mutableStateOf(false)
         private set
     var here by mutableStateOf<Pose?>(null)
         private set
@@ -1060,8 +1062,7 @@ class Navigator(private val app: Application) {
         engine.mode = sound
         engine.start()
         val manager = app.getSystemService(LocationManager::class.java)
-        val provider = if (Build.VERSION.SDK_INT >= 31) LocationManager.FUSED_PROVIDER else LocationManager.GPS_PROVIDER
-        manager.requestLocationUpdates(provider, 1_000L, 0f, app.mainExecutor, listener)
+        manager.precisely(1_000L, app.mainExecutor, listener)
         try {
             ContextCompat.startForegroundService(app, Intent(app, DriveService::class.java))
         } catch (refused: IllegalStateException) {
@@ -1089,6 +1090,7 @@ class Navigator(private val app: Application) {
         matchedAt = null
         askedAt = null
         lastFix = null
+        vague = false
         here = null
         roadName = null
         speed = null
@@ -1098,8 +1100,13 @@ class Navigator(private val app: Application) {
     }
 
     private fun onFix(fix: Location) {
-        // A fix this vague could be on any of several roads.
-        if (!cruising || (fix.hasAccuracy() && fix.accuracy > 50f)) return
+        if (!cruising) return
+        vague = !precise(if (fix.hasAccuracy()) fix.accuracy else null)
+        if (vague) {
+            // Of no use for the road or its warnings, but until there is a better one the map can show about where.
+            if (lastFix == null) here = Pose(fix.latitude, fix.longitude, 0.0)
+            return
+        }
         val point = Point(fix.latitude, fix.longitude)
         standing.fix(point, SystemClock.elapsedRealtime())
         val previous = lastFix

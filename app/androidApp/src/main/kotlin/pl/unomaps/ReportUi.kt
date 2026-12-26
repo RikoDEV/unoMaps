@@ -78,17 +78,23 @@ import androidx.graphics.shapes.RoundedPolygon
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
+import org.maplibre.compose.expressions.ast.Expression
+import org.maplibre.compose.expressions.dsl.Case
 import org.maplibre.compose.expressions.dsl.asString
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.dsl.format
 import org.maplibre.compose.expressions.dsl.image
 import org.maplibre.compose.expressions.dsl.span
+import org.maplibre.compose.expressions.value.BooleanValue
+import org.maplibre.compose.expressions.value.ImageValue
+import org.maplibre.compose.expressions.value.StringValue
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.GeoJsonOptions
+import org.maplibre.compose.sources.VectorSource
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import uniffi.unomaps_core.Category
 import uniffi.unomaps_core.Kind
@@ -131,6 +137,9 @@ private fun ring(centre: Point, metres: Double): JSONArray {
     )
 }
 
+/** Where the average speed is measured. */
+internal val SectionColour = Color(0xFFC62828)
+
 /** Closer in than this each thing has its own icon; farther out, things close together are counted as one. */
 private const val SINGLES_ZOOM = 12f
 
@@ -145,7 +154,7 @@ fun ReportLayers(area: Area, only: List<Heard>? = null) {
             features(area.sections.map { "LineString" to JSONArray(it.shape.map { p -> JSONArray(listOf(p.lon, p.lat)) }) })
         },
     )
-    BelowRoadNames { LineLayer(id = "sections", source = sections, color = const(Color(0xB3C62828)), width = const(3.dp)) }
+    BelowRoadNames { LineLayer(id = "sections", source = sections, color = const(SectionColour.copy(alpha = 0.7f)), width = const(3.dp)) }
     val jams = rememberGeoJsonSource(
         remember(area.jams) { features(area.jams.map { (from, to) -> "LineString" to JSONArray(listOf(from.pair(), to.pair())) }) },
     )
@@ -165,14 +174,19 @@ fun ReportLayers(area: Area, only: List<Heard>? = null) {
         LineLayer(id = "flights-edge", source = flights, color = const(Color(0xFF00695C)), width = const(2.dp))
     }
 
+    // One layer for all of them: a layer to each kind is felt as every screen opens.
+    val shown = only ?: remember(pointed) { pointed.map { Heard(it.id, it.kind, it.point, it.bearing, it.confirmed) } }
+    val spots = remember(shown) { spotPoints(shown) }
+    val present = remember(shown) { shown.map { categoryOf(it.kind) }.distinct() }
+    val icons = present.map { key(it) { case(it.name, image(painterResource(categoryIcon(it)))) } }
+
     val all = rememberGeoJsonSource(
-        remember(pointed, only == null) {
-            features(if (only == null) pointed.map { "Point" to it.point.pair() } else emptyList())
-        },
+        if (only == null) spots else remember { spotPoints(emptyList()) },
         remember { GeoJsonOptions { cluster = true; clusterRadius = 40; clusterMaxZoom = SINGLES_ZOOM.toInt() - 1 } },
     )
     CircleLayer(
-        id = "clusters", source = all, maxZoom = SINGLES_ZOOM, color = const(Color(0xFFEF6C00)),
+        id = "clusters", source = all, maxZoom = SINGLES_ZOOM, filter = feature.has("point_count"),
+        color = const(Color(0xFFEF6C00)),
         radius = const(13.dp), strokeColor = const(Color.White), strokeWidth = const(2.dp),
     )
     SymbolLayer(
@@ -180,33 +194,40 @@ fun ReportLayers(area: Area, only: List<Heard>? = null) {
         textField = format(span(feature["point_count_abbreviated"].asString())),
         textFont = const(listOf("Noto Sans Regular")), textColor = const(Color.White), textAllowOverlap = const(true),
     )
+    // With nothing near it to be counted with, a thing keeps its own icon. What is counted has no category.
+    SpotLayer("lone-spots", all, icons, maxZoom = SINGLES_ZOOM, filter = feature.has("category"))
+    SpotLayer("spots", rememberGeoJsonSource(spots), icons, minZoom = if (only == null) SINGLES_ZOOM else 0f)
+}
 
-    // One layer for all of them: a layer to each kind is felt as every screen opens.
-    val shown = only ?: remember(pointed) { pointed.map { Heard(it.id, it.kind, it.point, it.bearing, it.confirmed) } }
-    val singles = rememberGeoJsonSource(
-        remember(shown) {
-            GeoJsonData.JsonString(
-                JSONObject().put("type", "FeatureCollection").put(
-                    "features",
-                    JSONArray(
-                        shown.map {
-                            JSONObject().put("type", "Feature")
-                                .put(
-                                    "properties",
-                                    JSONObject().put("category", categoryOf(it.kind).name)
-                                        .put("confirmed", if (it.confirmed) "yes" else "no"),
-                                )
-                                .put("geometry", JSONObject().put("type", "Point").put("coordinates", it.at.pair()))
-                        },
-                    ),
-                ).toString(),
-            )
-        },
-    )
-    val present = remember(shown) { shown.map { categoryOf(it.kind) }.distinct() }
-    val icons = present.map { key(it) { case(it.name, image(painterResource(categoryIcon(it)))) } }
+private fun spotPoints(shown: List<Heard>) = GeoJsonData.JsonString(
+    JSONObject().put("type", "FeatureCollection").put(
+        "features",
+        JSONArray(
+            shown.map {
+                JSONObject().put("type", "Feature")
+                    .put(
+                        "properties",
+                        JSONObject().put("category", categoryOf(it.kind).name)
+                            .put("confirmed", if (it.confirmed) "yes" else "no"),
+                    )
+                    .put("geometry", JSONObject().put("type", "Point").put("coordinates", it.at.pair()))
+            },
+        ),
+    ).toString(),
+)
+
+/** Things on the road, each with the icon of its category. */
+@Composable
+private fun SpotLayer(
+    id: String,
+    source: VectorSource,
+    icons: List<Case<StringValue, ImageValue>>,
+    minZoom: Float = 0f,
+    maxZoom: Float = 24f,
+    filter: Expression<BooleanValue> = const(true),
+) {
     SymbolLayer(
-        id = "spots", source = singles, minZoom = if (only == null) SINGLES_ZOOM else 0f,
+        id = id, source = source, minZoom = minZoom, maxZoom = maxZoom, filter = filter,
         iconImage = if (icons.isEmpty()) const("").cast()
         else switch(feature["category"].asString(), *icons.toTypedArray(), fallback = const("").cast()),
         iconAllowOverlap = const(true),

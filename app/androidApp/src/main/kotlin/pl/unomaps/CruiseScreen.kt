@@ -4,6 +4,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.LaunchedEffect
 import android.content.res.Configuration
+import kotlinx.coroutines.delay
+import android.location.LocationManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.maplibre.compose.interaction.ClickResult
+import org.maplibre.compose.interaction.MapInteractions
 import uniffi.unomaps_core.Spot
 
 /**
@@ -64,6 +68,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
     }
 
     val pose = remember { mutableStateOf<Pose?>(null) }
+    var facts by remember { mutableStateOf(emptyList<RoadFact>()) }
     val map = onSharedMap("drive") {
         if (!following) CarLayer({ pose.value }, inPictureInPicture)
         TrafficLayers(traffic)
@@ -97,6 +102,16 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
             overlay = { if (!inPictureInPicture) Credits(compass = false, corner = true) },
             // A drag hands the map to the user; the re-centre button gives it back. On the map itself, not the whole
             // screen, so that a swipe on a card over it is not taken for one.
+            interactions = MapInteractions {
+                callbacks {
+                    click {
+                        onUnhandled { event ->
+                            facts = map.tapped(event)?.let { (at, reach) -> factsAt(at, reach, navigator.watcher.area, traffic) }.orEmpty()
+                            ClickResult.Pass
+                        }
+                    }
+                }
+            },
             onDrag = { following = false },
         )
         if (following) CarMarker(map, { shown.value }, inPictureInPicture)
@@ -130,6 +145,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
                         navigator.overtakingBanned, look, onWrongLimit = navigator.watcher::wrongLimit
                     )
                 }
+            RoadFacts(facts, { facts = emptyList() })
         }
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(8.dp),
@@ -162,8 +178,14 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     RoadName(
-                        navigator.roadName
-                            ?: stringResource(if (here == null) R.string.waiting_for_gps else R.string.drive_mode),
+                        navigator.roadName?.takeIf { !navigator.vague } ?: stringResource(
+                            when {
+                                !rememberLocationOn() -> R.string.location_off
+                                navigator.vague -> R.string.gps_vague
+                                here == null -> R.string.waiting_for_gps
+                                else -> R.string.drive_mode
+                            },
+                        ),
                     )
                 }
             }
@@ -183,4 +205,19 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
     }
     if (settings) SettingsScreen(navigator, model) { settings = false }
     if (trips) TripsScreen(navigator.trips, style) { trips = false }
+}
+
+/** Whether location is turned on in Android. Looked at now and then, as the switch is a swipe away on any screen. */
+@Composable
+private fun rememberLocationOn(): Boolean {
+    val context = LocalContext.current
+    val manager = remember { context.getSystemService(LocationManager::class.java) }
+    var on by remember { mutableStateOf(manager.isLocationEnabled) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            on = manager.isLocationEnabled
+            delay(2_000)
+        }
+    }
+    return on
 }

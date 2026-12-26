@@ -1,5 +1,7 @@
 package pl.unomaps
 
+import uniffi.unomaps_core.Section
+
 // What has been reported on a route: where along it, how much time the jams cost, and what closes it.
 
 /** A report as this reads it; `end` is the far end of a jam reported along a stretch. */
@@ -19,10 +21,15 @@ data class Jam(val from: Double, val to: Double, val seconds: Double)
 /** A slow part of a route, from `from` to `to` metres along it: 1 slow, 2 heavy, 3 standing. */
 data class Part(val from: Double, val to: Double, val level: Int)
 
+/** Section control on a route, driven from `from` to `to` metres along it: not always all of it. */
+data class Measured(val section: Section, val from: Double, val to: Double)
+
 data class Obstacles(
     val found: List<Obstacle> = emptyList(), val jams: List<Jam> = emptyList(),
     /** What to colour the route itself with. */
     val parts: List<Part> = emptyList(),
+    /** Where the average speed is measured. */
+    val measured: List<Measured> = emptyList(),
 ) {
     /** Seconds the jams add to the route from `done` metres on; a jam half driven costs half. */
     fun delay(done: Double = 0.0) = jams.sumOf {
@@ -76,6 +83,26 @@ private fun covered(line: List<Point>, slow: Slow): Pair<Double, Double>? {
     if (ends.any { it.off > ON_ROUTE } || ends.last().along <= ends.first().along) return null
     return ends.first().along to ends.last().along
 }
+
+/** Metres between the places at which a section is held against a route, and how much of it makes it worth telling. */
+private const val SAMPLE = 200.0
+private const val WORTH_TELLING = 300.0
+
+/** The sections `line` goes through in their own direction, wherever it joins or leaves them. */
+fun measuredOn(line: List<Point>, sections: List<Section>): List<Measured> = sections.mapNotNull { section ->
+    val shape = section.shape.map { Point(it.lat, it.lon) }
+    if (line.size < 2 || shape.size < 2) return@mapNotNull null
+    val length = shape.zipWithNext().sumOf { (a, b) -> distanceMetres(a, b) }
+    val step = maxOf(SAMPLE, length / 60)
+    val places = generateSequence(0.0) { it + step }.takeWhile { it < length }
+        .mapNotNull { stretchOf(shape, it, length).firstOrNull() }.toList() + shape.last()
+    // Its other carriageway runs beside the route too, but backwards.
+    val on = places.map { onLine(line, it) }.zipWithNext().filter { (a, b) ->
+        a.off <= ON_ROUTE && b.off <= ON_ROUTE && b.along > a.along && b.along - a.along < step * 2
+    }
+    if (on.isEmpty()) return@mapNotNull null
+    Measured(section, on.first().first.along, on.last().second.along).takeIf { it.to - it.from >= WORTH_TELLING }
+}.sortedBy { it.from }
 
 /**
  * The reports on `line`, in the order it passes them, and what jams cost over the router's own `steps` (metres,

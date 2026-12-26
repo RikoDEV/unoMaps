@@ -99,6 +99,14 @@
     <string name="map_credits">Map data credits</string>
     <string name="drive_mode">Driving mode</string>
     <string name="drive_notice">Watching your speed</string>
+    <string name="location_off">Location is turned off</string>
+    <string name="gps_vague">Weak GPS, position is approximate</string>
+    <string name="road_average">Average speed is measured over %1$s</string>
+    <string name="road_limit">limit %1$d km/h</string>
+    <string name="road_for">for %1$s</string>
+    <string name="road_about">about %1$d km/h</string>
+    <string name="traffic_free">Traffic is flowing</string>
+    <string name="traffic_slow">Slow traffic</string>
     <string name="waiting_for_gps">Waiting for GPS…</string>
     <string name="kind_police">Police</string>
     <string name="kind_police_unmarked">Unmarked police car</string>
