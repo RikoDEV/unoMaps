@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Makes the road data in /map. Run by docker-compose.map.yml and docker-compose.lite.yml.
+# Makes the road data in /map. Run by docker-compose.map.yml.
 #
 #   build_map.sh            downloads the extract at MAP_EXTRACT_URL and builds routing tiles, unless that is done
 #   build_map.sh rebuild    the same from a newer extract
 #   build_map.sh export     writes what a server needs, all but the extract, to /copy/unomaps-map.tar.gz
-#   build_map.sh unpack     takes that file in place of building, unless it has been taken already
 set -euo pipefail
 
 copy=/copy/unomaps-map.tar.gz
@@ -18,26 +17,6 @@ export)
     echo "wrote unomaps-map.tar.gz"
     exit 0
     ;;
-unpack)
-    if [ ! -e "$copy" ]; then
-        [ -e /map/imported ] && { echo "no newer map to unpack"; exit 0; }
-        echo "no map: put unomaps-map.tar.gz, built on another computer, beside docker-compose.lite.yml" >&2
-        exit 1
-    fi
-    # Size and time tell one file from the next.
-    this=$(stat -c '%s %Y' "$copy")
-    if [ -e /map/imported ] && [ "$(cat /map/unpacked 2>/dev/null)" = "$this" ]; then
-        echo "the map is unpacked already"
-        exit 0
-    fi
-    # A copy still on its way must not cost the map that is here.
-    gzip -t "$copy"
-    rm -rf /map/unpacked /map/built /map/imported /map/tiles /map/places
-    tar -C /map --no-same-owner -xzf "$copy"
-    echo "$this" > /map/unpacked
-    echo "the map is unpacked"
-    exit 0
-    ;;
 rebuild) ;;
 "")
     if [ "$(cat /map/built 2>/dev/null)" = "$MAP_EXTRACT_URL" ]; then
@@ -46,7 +25,7 @@ rebuild) ;;
     fi
     ;;
 *)
-    echo "usage: $0 [rebuild|export|unpack]" >&2
+    echo "usage: $0 [rebuild|export]" >&2
     exit 2
     ;;
 esac

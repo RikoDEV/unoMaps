@@ -1,0 +1,137 @@
+# unoMaps on a small server, behind a Traefik that is already running. This file needs nothing else of the repository.
+# Change the settings below and put unomaps-map.tar.gz beside it (see "A small server" in docs/wiki/Running-a-Server.md),
+# then:
+#
+#   docker compose up -d
+#
+# Needs Docker Engine 25 and Compose 2.24, or newer. A newer map: replace unomaps-map.tar.gz, then
+# docker compose up -d --force-recreate. Map data is © OpenStreetMap contributors, ODbL.
+
+name: unomaps
+
+# Everything to change is here.
+x-settings:
+  # An address you read. The app shows it to users. The servers do not start until this is one.
+  contact: &contact CHANGE_ME
+  node: &node-rule Host(`node.example.org`)
+  issuer: &issuer-rule Host(`issuer.example.org`)
+  # The SHA-256 of the certificate the app is signed with.
+  digest: &digest CHANGE_ME
+  # As your Traefik calls them.
+  network: &network traefik
+  entrypoint: &entrypoint websecure
+  certresolver: &certresolver letsencrypt
+
+x-server: &server
+  image: ghcr.io/rikodev/unomaps-server:latest
+  init: true
+  restart: unless-stopped
+  networks: [default, traefik]
+
+x-router: &router
+  image: unomaps-router
+  build:
+    # The version that built the map: the same as in server/valhalla/Dockerfile.
+    dockerfile_inline: |
+      FROM python:3.13-slim-bookworm
+      RUN apt-get update && apt-get install -y --no-install-recommends curl libexpat1 && rm -rf /var/lib/apt/lists/* \
+          && pip install --no-cache-dir pyvalhalla==3.9.3
+
+services:
+  # Hands each phone the day's anonymous tokens, after checking that it runs the app signed with the key above.
+  issuer:
+    <<: *server
+    command: [unomaps-issuer, --require-attestation]
+    environment:
+      UNOMAPS_CONTACT: *contact
+      UNOMAPS_LISTEN: 0.0.0.0:8788
+      UNOMAPS_DATA: /data
+      UNOMAPS_NODES: http://node:8787
+      UNOMAPS_APP_DIGEST: *digest
+    volumes: ["issuer:/data"]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: *network
+      traefik.http.routers.unomaps-issuer.rule: *issuer-rule
+      traefik.http.routers.unomaps-issuer.entrypoints: *entrypoint
+      traefik.http.routers.unomaps-issuer.tls: "true"
+      traefik.http.routers.unomaps-issuer.tls.certresolver: *certresolver
+      traefik.http.services.unomaps-issuer.loadbalancer.server.port: "8788"
+
+  # Reports, warnings, routes and search.
+  node:
+    <<: *server
+    command: [unomaps-node]
+    environment:
+      UNOMAPS_CONTACT: *contact
+      UNOMAPS_LISTEN: 0.0.0.0:8787
+      UNOMAPS_DATA: /data
+      UNOMAPS_ISSUERS: http://issuer:8788
+      UNOMAPS_VALHALLA: http://valhalla:8002
+      UNOMAPS_CAMERAS: /map/cameras.json
+      UNOMAPS_RESTRICTIONS: /map/restrictions.json
+      UNOMAPS_PLACES: /map/places
+      UNOMAPS_ROUTE_TILES: /map/tiles
+      # Public services: they see this server and what is searched for, never the phones. Mind their fair-use rules.
+      UNOMAPS_PHOTON: https://photon.komoot.io
+      UNOMAPS_OVERPASS: https://overpass-api.de/api/interpreter
+    depends_on:
+      valhalla: { condition: service_healthy }
+    volumes: ["node:/data", "map:/map:ro"]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: *network
+      traefik.http.routers.unomaps-node.rule: *node-rule
+      traefik.http.routers.unomaps-node.entrypoints: *entrypoint
+      traefik.http.routers.unomaps-node.tls: "true"
+      traefik.http.routers.unomaps-node.tls.certresolver: *certresolver
+      traefik.http.services.unomaps-node.loadbalancer.server.port: "8787"
+
+  valhalla:
+    <<: *router
+    restart: unless-stopped
+    command: [valhalla_service, /map/valhalla.json, "2"]
+    depends_on:
+      unpack: { condition: service_completed_successfully }
+    volumes: ["map:/map"]
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://localhost:8002/status"]
+      interval: 30s
+      start_period: 2m
+      start_interval: 2s
+
+  # Unpacks unomaps-map.tar.gz when there is one it has not unpacked yet, then stops.
+  unpack:
+    <<: *router
+    volumes: ["map:/map", ".:/copy:ro"]
+    command:
+      - bash
+      - -euc
+      - |
+        copy=/copy/unomaps-map.tar.gz
+        if [ ! -e $$copy ]; then
+          [ -e /map/imported ] && { echo "no newer map to unpack"; exit 0; }
+          echo "no map: put unomaps-map.tar.gz beside docker-compose.yml" >&2
+          exit 1
+        fi
+        this=$$(stat -c '%s %Y' $$copy)
+        if [ -e /map/imported ] && [ "$$(cat /map/unpacked 2>/dev/null)" = "$$this" ]; then
+          echo "the map is unpacked already"
+          exit 0
+        fi
+        # A copy still on its way must not cost the map that is here.
+        gzip -t $$copy
+        rm -rf /map/unpacked /map/built /map/imported /map/tiles /map/places
+        tar -C /map --no-same-owner -xzf $$copy
+        echo "$$this" > /map/unpacked
+        echo "the map is unpacked"
+
+volumes:
+  issuer:
+  node:
+  map:
+
+networks:
+  traefik:
+    external: true
+    name: *network
