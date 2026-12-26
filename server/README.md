@@ -25,7 +25,8 @@ an issuer from it to try out. From the repository root:
 
 CI publishes the image as `ghcr.io/rikodev/unomaps-server` (amd64): `edge` from every push to `main`, and `latest` and
 the version number from each release. For a server drivers can use, follow
-[Running a server](../docs/wiki/Running-a-Server.md).
+[Running a server](../docs/wiki/Running-a-Server.md). Most options can also be set in the environment, lists with commas
+between: see `--help`.
 
 `tools/build_truck_tiles.sh <extract.osm.pbf> <folder>` builds the routing tiles a lorry can be sent along.
 
@@ -62,12 +63,12 @@ for it. Nodes read the stamp keys from every issuer they trust.
 
 The issuer above takes any device. To require attestation:
 
-    unomaps-issuer --contact privacy@your.domain --data data/issuer --require-attestation --app-digest <SHA-256 of the app's signing certificate> \
-        --revocation-list status.json
+    unomaps-issuer --contact privacy@your.domain --data data/issuer --require-attestation --app-digest <SHA-256 of the app's signing certificate>
 
 - The digest: `keytool -list -v -keystore <keystore>`, the line `SHA256:`.
-- `status.json` is <https://android.googleapis.com/attestation/status>, downloaded by the operator. Nothing fetches it;
-  a newer file in its place is read within a minute.
+- Google's list of keys no longer to be trusted (<https://android.googleapis.com/attestation/status>) is downloaded on
+  start and once a day, and the last good copy kept in the data folder. Without either the issuer does not start. To
+  fetch it yourself, give a file with `--revocation-list status.json`; a newer one in its place is read within a minute.
 - `--allow-software-attestation` also takes emulators. For development only: such a key proves nothing.
 - Certificates for keys put in at the factory are accepted after their dates run out, as Google asks
   ([key attestation](https://developer.android.com/privacy-and-security/security-key-attestation)); the revocation list
@@ -128,9 +129,9 @@ not kept: no two traces are alike.
 
 ### Our own search and map database
 `docker-compose.search.yml` adds Photon and Overpass beside the node, so that no public server is asked and no ceiling is
-needed:
+needed. In `.env`:
 
-    UNOMAPS_CONTACT=privacy@your.domain docker compose -f docker-compose.yml -f docker-compose.search.yml up --build
+    COMPOSE_FILE=docker-compose.yml:docker-compose.search.yml
 
 The first start downloads Poland (GraphHopper's Photon dump, 0.9 GB; Geofabrik's extract, 2 GB) and builds both
 indexes; expect it to take hours and tens of GB. Other countries: `PHOTON_DUMP_URL`, `OVERPASS_PLANET_URL` and

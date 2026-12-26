@@ -2,7 +2,7 @@
 
 Maps and navigation for drivers in Poland, with anonymous road reports. No accounts, and servers anyone can run.
 
-**Not released.** There is no download yet, and the app has been checked on emulators only.
+**Early version.** The app has been checked on emulators only. [Install it](../../README.md#install).
 
 ## Where to start
 

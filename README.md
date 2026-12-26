@@ -5,9 +5,14 @@
 **Maps and navigation for drivers in Poland, with anonymous road reports.** Speed cameras, police, hazards, average-speed
 sections and truck limits. No accounts, no advertising, and servers anyone can run.
 
-> **Not released.** There is no download yet, and the app has been checked on emulators only, not on a real phone or in
-> a real car. Do not rely on it on the road. Still missing before anyone else uses it: tests on real phones, roads and
-> cars, deployed servers.
+> **Early version.** The app has been checked on emulators only, not on a real phone or in a real car. Do not rely on it
+> on the road.
+
+## Install
+
+Needs Android 10 or newer. Download the APK from [Releases](https://github.com/RikoDEV/unoMaps/releases), or get updates
+too with [Obtainium](https://github.com/ImranR98/Obtainium): choose **Add App** and paste
+`https://github.com/RikoDEV/unoMaps`.
 
 | ![Turn-by-turn navigation with lane guidance](docs/images/navigation.jpg) | ![A police warning while driving at night](docs/images/police.jpg) | ![Average speed in a section-control zone](docs/images/section-control.jpg) |
 |:---:|:---:|:---:|

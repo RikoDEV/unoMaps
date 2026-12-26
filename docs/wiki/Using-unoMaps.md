@@ -1,6 +1,6 @@
 # Using unoMaps
 
-unoMaps is not released. This describes what the app does in development builds.
+unoMaps is an early version, checked on emulators only. [Install it](../../README.md#install).
 
 ## Driving
 

@@ -17,7 +17,7 @@
 ```sh
 git clone https://github.com/RikoDEV/unoMaps && cd unoMaps
 cp .env.example .env          # and fill in UNOMAPS_CONTACT
-docker compose up -d --build
+docker compose up -d
 ```
 
 This starts a node and an issuer on ports 8787 and 8788, with no TLS, no attestation and no router: enough to try
@@ -60,43 +60,32 @@ In `.env` on the server set:
 | `UNOMAPS_APP_DIGEST` | the digest of your signing key |
 | `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER` | as your Traefik calls them, if not `traefik`, `websecure`, `letsencrypt` |
 
-So that every command reads all three files, add this line to `.env` too:
+and choose what to run, in the same file:
 
 ```sh
 COMPOSE_FILE=docker-compose.yml:docker-compose.map.yml:docker-compose.traefik.yml
 ```
 
-### 3. Fetch the attestation status list
-
-```sh
-mkdir -p config
-curl -fo config/status.json https://android.googleapis.com/attestation/status
-```
-
-It lists keys that are no longer to be trusted. Run the `curl` once a day, from cron for example; the issuer reads a
-newer file within a minute.
-
-### 4. Build the images and the map
-
-```sh
-docker compose build
-docker compose run --rm tiles     # downloads the extract and builds routing tiles; hours for a whole country
-docker compose run --rm import    # cameras, average-speed sections, lorry limits, offline places
-```
-
-To build from the published image instead of your own, use `docker compose pull node issuer`. To try the steps quickly,
-set `MAP_EXTRACT_URL` to a small extract first.
-
-### 5. Start
+### 3. Start
 
 ```sh
 docker compose up -d
+```
+
+The first start downloads the map and builds it, hours for a whole country, and the command waits for that; follow it
+from another terminal with `docker compose logs -f tiles import`. If it is interrupted, run it again. To try the steps
+quickly, set `MAP_EXTRACT_URL` in `.env` to a small extract first; when you change it, the map is built again. Google's
+list of attestation keys no longer to be trusted is fetched by the issuer, once a day.
+
+To run your own build of the server instead of the published image, run `docker compose build` first.
+
+```sh
 docker compose logs node issuer
 ```
 
 Each prints `listening on …` and the fingerprint of its key (`oblivious HTTP key …`).
 
-### 6. Check
+### 4. Check
 
 ```sh
 curl https://node.example.org/v1/contact       # your address
@@ -104,7 +93,7 @@ curl https://node.example.org/v1/trust         # the fingerprint of your issuer'
 curl -o /dev/null -w '%{http_code}\n' https://issuer.example.org/ohttp/keys      # 200
 ```
 
-### 7. Build the app for your server
+### 5. Build the app for your server
 
 Put the key in `app/keystore.properties` (see [the app notes](../../app/README.md)), then:
 
@@ -121,8 +110,8 @@ tokens from your issuer.
 ### Keeping it current
 
 ```sh
-git pull && docker compose build && docker compose up -d
-docker compose run --rm tiles && docker compose run --rm import && docker compose restart valhalla node   # a newer map
+git pull && docker compose pull node issuer && docker compose up -d                  # a newer server
+docker compose run --rm tiles rebuild && docker compose up -d --force-recreate      # a newer map
 ```
 
 Back up the `issuer` and `node` volumes: they hold the keys and the reports.
@@ -136,8 +125,9 @@ Back up the `issuer` and `node` volumes: they hold the keys and the reports.
 
 ### Search and places nearby
 
-Without your own Photon and Overpass the node has no place search online. Add
-[docker-compose.search.yml](../../server/README.md#our-own-search-and-map-database) to `COMPOSE_FILE`.
+Without your own Photon and Overpass the node has no place search online. Add `:docker-compose.search.yml` to
+`COMPOSE_FILE` and run `docker compose up -d` again
+([more about it](../../server/README.md#our-own-search-and-map-database)).
 
 ## What is still missing
 

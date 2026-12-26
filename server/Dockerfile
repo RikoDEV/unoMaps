@@ -17,5 +17,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && useradd --system --uid 10001 unomaps && mkdir /data && chown unomaps /data
 COPY --from=build /src/target/release/unomaps-node /src/target/release/unomaps-issuer \
     /src/target/release/unomaps-relay /src/target/release/unomaps-importer /usr/local/bin/
+COPY --chmod=755 server/tools/import_map.sh /usr/local/bin/import-map
 USER unomaps
 VOLUME /data
