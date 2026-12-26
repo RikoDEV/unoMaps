@@ -1,6 +1,7 @@
 package pl.unomaps
 
 import android.content.Context
+import android.util.Log
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
@@ -21,7 +22,11 @@ class Answer(val status: Int, val body: ByteArray)
  * relay's path to one (`http://relay:8790/node`); `#` and a key fingerprint after it pins the server's key.
  * If one does not answer, the next is used.
  */
-class Servers(private val addresses: () -> List<String>) {
+class Servers(
+    /** Whether these are the nodes, whose silence the driver is told of. */
+    private val nodes: Boolean = false,
+    private val addresses: () -> List<String>,
+) {
     // Made when first used, off the main thread: setting up TLS takes a while.
     private val client by lazy { OkHttpClient.Builder().callTimeout(8, TimeUnit.SECONDS).build() }
     // A long route takes a routing server, and then a phone line, a while.
@@ -76,6 +81,7 @@ class Servers(private val addresses: () -> List<String>) {
                         continue
                     }
                     preferred = index
+                    if (nodes) Connection.answered()
                     return@withContext answer
                 } catch (failed: Exception) {
                     // Perhaps the server has a new key.
@@ -83,6 +89,7 @@ class Servers(private val addresses: () -> List<String>) {
                     failure = failed
                 }
             }
+            if (nodes) if (unoffered != null) Connection.answered() else Connection.missed()
             unoffered ?: throw failure
         }
 }
@@ -96,7 +103,7 @@ object Backend {
 
     fun init(context: Context) {
         val prefs = context.getSharedPreferences("community", Context.MODE_PRIVATE)
-        nodes = Servers { addresses(prefs.getString("nodes", null), BuildConfig.NODE_URL) }
+        nodes = Servers(nodes = true) { addresses(prefs.getString("nodes", null), BuildConfig.NODE_URL) }
     }
 
     /**
@@ -144,6 +151,17 @@ object Backend {
                 LocalRouter.answer(path, body).also { byPhone(true) }
             }
         }
+
+    /** Asks for nothing much, to learn whether a node answers: `Connection` hears of it. */
+    suspend fun greet() {
+        try {
+            nodes!!.ask("GET", "/v1/contact")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            Log.w("unoMaps", "no node answers", failed)
+        }
+    }
 
     /** The status and bytes of a node's answer, for what is not text. */
     suspend fun fetch(path: String): Answer {

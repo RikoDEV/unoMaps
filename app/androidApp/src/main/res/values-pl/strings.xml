@@ -44,6 +44,9 @@
     <string name="roundabout">Rondo</string>
     <string name="navigating">Nawigacja trwa</string>
     <string name="no_route">Nie znaleziono trasy</string>
+    <string name="no_internet">Brak internetu</string>
+    <string name="no_server">Serwer nie odpowiada</string>
+    <string name="no_news">Widać tylko to, co jest w telefonie. Nowe zgłoszenia się nie pojawią.</string>
     <string name="routing_failed">Nie można połączyć się z serwerem tras. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="avoid_tolls">Omijaj płatne</string>
     <string name="avoid_motorways">Omijaj autostrady</string>
@@ -617,6 +620,11 @@
     <string name="wikipedia_source">Z Wikipedii, CC BY-SA 4.0</string>
     <string name="whole_trip">Cała podróż: %1$s (%2$s)</string>
     <string name="done">Gotowe</string>
+    <string name="pip_title">Małe okno z mapą</string>
+    <string name="pip_note">Trasa nad innymi aplikacjami</string>
+    <string name="leave_missing">Android na to nie pozwala. Dotknij, aby zezwolić.</string>
+    <string name="pip_ask_title">Mieć trasę na oku?</string>
+    <string name="pip_ask_text">Obraz w obrazie jest wyłączony dla unoMaps. Pozwól na niego, a po otwarciu innej aplikacji trasa zostanie w małym oknie z mapą. Bez tego zostają tylko dźwięki i powiadomienie.</string>
     <string name="overlay_ask_title">Mieć unoMaps pod ręką?</string>
     <string name="overlay_ask_text">Pozwól na wyświetlanie nad innymi aplikacjami, a pływający przycisk pokaże prędkość i zgłoszenia, gdy używasz innej aplikacji. Bez tego zostają tylko dźwięki i powiadomienie, a na trasie małe okno z mapą.</string>
     <string name="overlay_ask_allow">Pozwól</string>

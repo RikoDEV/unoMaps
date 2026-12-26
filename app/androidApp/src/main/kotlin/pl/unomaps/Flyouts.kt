@@ -403,7 +403,7 @@ fun Toast(text: String, icon: Int? = null) {
 /** Shows a card while there is something to put in it, growing in and shrinking away, the last content going with it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun <T : Any> ColumnScope.Appearing(value: T?, content: @Composable (T) -> Unit) {
+fun <T : Any> ColumnScope.Appearing(value: T?, content: @Composable (T) -> Unit) {
     var last by remember { mutableStateOf(value) }
     if (value != null) last = value
     val space = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
@@ -482,6 +482,7 @@ fun DriveCards(
         Appearing(watcher.thanks.takeIf { watcher.warning == null }) {
             Box(gap) { ThanksCard(it, watcher::thanked) }
         }
+        Appearing(Connection.trouble.takeIf { watcher.warning == null }) { Box(gap) { ConnectionCard(it) } }
     }
 }
 

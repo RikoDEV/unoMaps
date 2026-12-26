@@ -87,7 +87,7 @@ class Community(private val context: Context) {
     val events = TripEvents(context)
     private val prefs = context.getSharedPreferences("community", Context.MODE_PRIVATE)
     private val wallet = Mutex()
-    private val nodes = Servers { addresses(ownNodes, BuildConfig.NODE_URL) }
+    private val nodes = Servers(nodes = true) { addresses(ownNodes, BuildConfig.NODE_URL) }
     private val issuers = Servers { addresses(ownIssuers, BuildConfig.ISSUER_URL) }
 
     /** Servers the driver added in the settings, used in place of the built-in ones. */

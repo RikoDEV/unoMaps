@@ -18,6 +18,9 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import android.widget.Toast
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.content.ContextCompat
@@ -136,6 +139,14 @@ class MainActivity : ComponentActivity() {
             // From Android 12 the system shrinks the window itself when a route is left for another app.
             LaunchedEffect(navigator.driving, navigator.sound) {
                 shrinkWhenLeft()
+            }
+            LaunchedEffect(Unit) {
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        Connection.check()
+                        delay(10_000)
+                    }
+                }
             }
             fun drive() = navigator.startCruise()
             val locating = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

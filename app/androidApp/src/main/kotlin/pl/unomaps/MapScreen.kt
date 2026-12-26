@@ -437,6 +437,7 @@ fun MapScreen(
                     )
                 }
             }
+            ConnectionNote()
             // The chips would only be in the way of what was searched for.
             if (model.query.isEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 val chipColors = FilterChipDefaults.elevatedFilterChipColors(
