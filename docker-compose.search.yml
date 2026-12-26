@@ -1,17 +1,15 @@
-# Our own place search (Photon) and map database (Overpass) beside the node, so that no public server is asked:
-#
-#   UNOMAPS_CONTACT=privacy@your.domain docker compose -f docker-compose.yml -f docker-compose.search.yml up --build
-#
+# Adds our own place search (Photon) and map database (Overpass), so that no public server is asked.
 # The first start downloads a country and builds both indexes, Poland unless told otherwise: about 3 GB to fetch, then
 # a good while and tens of GB of disk. Until they are ready, search and nearby places fail. Map data is
 # © OpenStreetMap contributors, ODbL.
 
 services:
   node:
-    # Our own servers need no ceiling on how often they are asked.
-    command: [unomaps-node, --listen, "0.0.0.0:8787", --data, /data, --issuer, "http://issuer:8788",
-              --photon, "http://photon:2322", --overpass, "http://overpass/api/interpreter",
-              --limit, photon=0, --limit, overpass=0]
+    environment:
+      UNOMAPS_PHOTON: http://photon:2322
+      UNOMAPS_OVERPASS: http://overpass/api/interpreter
+      # Our own servers need no ceiling on how often they are asked.
+      UNOMAPS_LIMITS: photon=0,overpass=0
 
   photon:
     build: server/photon

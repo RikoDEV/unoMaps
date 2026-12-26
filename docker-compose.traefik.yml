@@ -1,9 +1,5 @@
-# HTTPS through a Traefik you already run, with attestation asked for. Add this file to every command:
-#
-#   docker compose -f docker-compose.yml -f docker-compose.traefik.yml up -d
-#
+# Adds HTTPS through a Traefik you already run, and asks phones for attestation.
 # Needs Docker Compose 2.24 or newer, and UNOMAPS_NODE_HOST, UNOMAPS_ISSUER_HOST and UNOMAPS_APP_DIGEST in .env.
-# Put Google's attestation status list in ./config/status.json (see the wiki page "Running a Server").
 
 x-labels: &traefik
   traefik.enable: "true"
@@ -11,18 +7,13 @@ x-labels: &traefik
 
 services:
   issuer:
-    command:
-      - unomaps-issuer
-      - --listen=0.0.0.0:8788
-      - --data=/data
-      - --node=http://node:8787
-      - --require-attestation
-      - --app-digest=${UNOMAPS_APP_DIGEST:?set UNOMAPS_APP_DIGEST to the SHA-256 of your signing certificate}
-      - --revocation-list=/config/status.json
+    # Said here and not in the environment: an image too old to read the setting below then stops, instead of serving
+    # phones without attestation.
+    command: [unomaps-issuer, --require-attestation]
+    environment:
+      UNOMAPS_APP_DIGEST: ${UNOMAPS_APP_DIGEST:?set UNOMAPS_APP_DIGEST to the SHA-256 of your signing certificate}
     # Reached through Traefik only.
     ports: !reset []
-    # The folder, not the file: a newer list put in its place is then seen.
-    volumes: ["./config:/config:ro"]
     networks: [default, traefik]
     labels:
       <<: *traefik

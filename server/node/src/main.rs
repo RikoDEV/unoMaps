@@ -14,7 +14,7 @@ struct Args {
     #[arg(long, env = "UNOMAPS_DATA", default_value = "data/node")]
     data: PathBuf,
     /// Issuers to trust; may be given several times.
-    #[arg(long = "issuer", default_value = "http://127.0.0.1:8788")]
+    #[arg(long = "issuer", env = "UNOMAPS_ISSUERS", value_delimiter = ',', default_value = "http://127.0.0.1:8788")]
     issuers: Vec<String>,
     /// Other nodes to share with, by HTTP address.
     #[arg(long = "peer")]
@@ -33,22 +33,22 @@ struct Args {
     hidden: Option<PathBuf>,
     /// The road authority's incidents, read every quarter of an hour: the address of the feed behind its road map
     /// (https://kpd.gddkia.gov.pl/amp/api/waypoints/situations.json), or a saved copy.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_INCIDENTS")]
     incidents: Option<String>,
     /// A Valhalla server: routes for phones, and refuses reports away from roads.
     #[arg(long, env = "UNOMAPS_VALHALLA")]
     valhalla: Option<String>,
     /// A Photon server, for place search on phones' behalf.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_PHOTON")]
     photon: Option<String>,
     /// An Overpass API endpoint, for places nearby.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_OVERPASS")]
     overpass: Option<String>,
     /// The Mangrove Reviews API (https://api.mangrove.reviews), for reviews of places.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_REVIEWS")]
     reviews: Option<String>,
     /// Wikipedia (https://{lang}.wikipedia.org), for a few words and a picture about places.
-    #[arg(long)]
+    #[arg(long, env = "UNOMAPS_WIKIPEDIA")]
     wikipedia: Option<String>,
     /// Your own API key from openchargemap.org, for what is at a charging station. Better set in the environment, where
     /// other users of the machine do not see it. Without it the node does not offer this.
@@ -59,7 +59,7 @@ struct Args {
     /// How often a service behind the node may be asked, from all phones together, as `name=questions a minute`; may be
     /// given several times. The names and usual ceilings: photon=600, overpass=60, reviews=120, wikipedia=600,
     /// charging=60, valhalla=0 (none).
-    #[arg(long = "limit", value_parser = limit)]
+    #[arg(long = "limit", env = "UNOMAPS_LIMITS", value_delimiter = ',', value_parser = limit)]
     limits: Vec<(String, u32)>,
     /// Valhalla's tile folder, for phones to download and route by where they have no connection.
     #[arg(long, env = "UNOMAPS_ROUTE_TILES")]

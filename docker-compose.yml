@@ -1,36 +1,45 @@
-# One operator's node and issuer. Every server needs UNOMAPS_CONTACT, an address that is read: set it here or in a .env
-# file beside this one (see .env.example).
+# A node and an issuer. Settings are in .env (copy .env.example); then:
 #
-#   docker compose up -d              the published image
-#   docker compose up -d --build      built from this source
+#   docker compose up -d
 #
-# Not a production set-up: there is no TLS, and no attestation, so anyone can take any number of tokens (see
-# server/README.md). The relay is left out on purpose: it hides addresses only when someone else runs it.
+# On its own this is for trying out: there is no TLS and no attestation, so anyone can take any number of tokens. The
+# other docker-compose files add the map, search and HTTPS; COMPOSE_FILE in .env says which are used. The relay is left
+# out on purpose: it hides addresses only when someone else runs it.
 
 x-server: &server
   image: ${UNOMAPS_IMAGE:-ghcr.io/rikodev/unomaps-server:latest}
   build:
     context: .
     dockerfile: server/Dockerfile
+  # Passes on the stop signal, or every stop takes ten seconds.
+  init: true
   restart: unless-stopped
 
 services:
   issuer:
     <<: *server
-    command: [unomaps-issuer, --listen, "0.0.0.0:8788", --data, /data, --node, "http://node:8787"]
-    environment: &environment
-      UNOMAPS_CONTACT: ${UNOMAPS_CONTACT:?set UNOMAPS_CONTACT to an address that is read}
+    command: [unomaps-issuer]
+    environment:
+      UNOMAPS_CONTACT: ${UNOMAPS_CONTACT:?set UNOMAPS_CONTACT in .env to an address that is read}
+      UNOMAPS_LISTEN: 0.0.0.0:8788
+      UNOMAPS_DATA: /data
+      UNOMAPS_NODES: http://node:8787
     ports: ["${UNOMAPS_ISSUER_PORT:-8788}:8788"]
     volumes: ["issuer:/data"]
 
   node:
     <<: *server
-    # Add --valhalla, --photon, --overpass, --reviews, --wikipedia, --cameras and --restrictions as you have them.
-    command: [unomaps-node, --listen, "0.0.0.0:8787", --data, /data, --issuer, "http://issuer:8788"]
+    command: [unomaps-node]
     environment:
-      <<: *environment
-      # Optional, your own from openchargemap.org: what is at a charging station.
-      UNOMAPS_OPENCHARGEMAP_KEY: ${UNOMAPS_OPENCHARGEMAP_KEY:-}
+      UNOMAPS_CONTACT: ${UNOMAPS_CONTACT:?set UNOMAPS_CONTACT in .env to an address that is read}
+      UNOMAPS_LISTEN: 0.0.0.0:8787
+      UNOMAPS_DATA: /data
+      UNOMAPS_ISSUERS: http://issuer:8788
+      # Optional services: passed on when they are set in .env.
+      UNOMAPS_REVIEWS:
+      UNOMAPS_WIKIPEDIA:
+      UNOMAPS_INCIDENTS:
+      UNOMAPS_OPENCHARGEMAP_KEY:
     ports: ["${UNOMAPS_NODE_PORT:-8787}:8787"]
     volumes: ["node:/data"]
 

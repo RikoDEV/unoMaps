@@ -1,10 +1,5 @@
-# The router and the map's data beside the node: routes, speed limits, cameras, lorry limits and offline search.
-# Add this file to every command, after docker-compose.yml. Build the data once, then start:
-#
-#   docker compose -f docker-compose.yml -f docker-compose.map.yml run --rm tiles
-#   docker compose -f docker-compose.yml -f docker-compose.map.yml run --rm import
-#   docker compose -f docker-compose.yml -f docker-compose.map.yml up -d
-#
+# Adds the router and the map's data: routes, speed limits, cameras, lorry limits and offline search.
+# The first start builds them, hours for a whole country, and the node starts after that.
 # Poland unless MAP_EXTRACT_URL names another extract. Map data is © OpenStreetMap contributors, ODbL.
 
 x-router: &router
@@ -15,44 +10,38 @@ x-router: &router
   volumes: ["map:/map"]
 
 services:
-  # Downloads the extract and builds routing tiles from it.
+  # Downloads the extract and builds routing tiles from it, once.
   tiles:
     <<: *router
-    profiles: [build]
     environment:
       MAP_EXTRACT_URL: ${MAP_EXTRACT_URL:-https://download.geofabrik.de/europe/poland-latest.osm.pbf}
       THREADS: ${MAP_BUILD_THREADS:-4}
-    command:
-      - bash
-      - -c
-      - >-
-        curl -fL -o /map/extract.osm.pbf "$$MAP_EXTRACT_URL"
-        && bash /opt/unomaps/build_truck_tiles.sh /map/extract.osm.pbf /map
+    entrypoint: [bash, /opt/unomaps/build_map.sh]
 
   valhalla:
     <<: *router
     restart: unless-stopped
     command: [valhalla_service, /map/valhalla.json, "2"]
+    depends_on:
+      tiles: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://localhost:8002/status"]
+      interval: 30s
+      start_period: 2m
+      start_interval: 2s
 
-  # Makes the node's files from the same extract. Asks the router for the average-speed sections.
+  # Makes the node's files from the same extract, once. Asks the router for the average-speed sections.
   import:
     image: ${UNOMAPS_IMAGE:-ghcr.io/rikodev/unomaps-server:latest}
     build:
       context: .
       dockerfile: server/Dockerfile
-    profiles: [build]
-    # The volume was made by the tiles step, which runs as root.
+    # The volume belongs to root, as the tiles step does.
     user: root
-    depends_on: [valhalla]
+    command: [import-map, "http://valhalla:8002"]
+    depends_on:
+      valhalla: { condition: service_healthy }
     volumes: ["map:/map"]
-    command:
-      - sh
-      - -c
-      - >-
-        sleep 5
-        && unomaps-importer /map/extract.osm.pbf /map/cameras.json http://valhalla:8002
-        && unomaps-importer --restrictions /map/extract.osm.pbf /map/restrictions.json
-        && unomaps-importer --places /map/extract.osm.pbf /map/places
 
   node:
     environment:
@@ -61,6 +50,8 @@ services:
       UNOMAPS_RESTRICTIONS: /map/restrictions.json
       UNOMAPS_PLACES: /map/places
       UNOMAPS_ROUTE_TILES: /map/tiles
+    depends_on:
+      import: { condition: service_completed_successfully }
     volumes: ["map:/map:ro"]
 
 volumes:
