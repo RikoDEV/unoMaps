@@ -92,6 +92,7 @@ internal fun freshFor(path: String): Pair<String, Long>? = when (path.substringB
     "/v1/reviews" -> "reviews" to 5 * MINUTE
     "/v1/wiki" -> "wiki" to 7 * 24 * HOUR
     "/v1/wiki/picture" -> "picture" to 7 * 24 * HOUR
+    "/v1/photo" -> "photo" to 7 * 24 * HOUR
     "/v1/charging" -> "charging" to 24 * HOUR
     else -> null
 }

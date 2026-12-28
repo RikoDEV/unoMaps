@@ -18,6 +18,8 @@ Works, checked on an Android 14 emulator (not yet on a real phone):
   its own key unless the writer chooses to link their reviews
 - A few lines and a picture from Wikipedia for places OpenStreetMap links to an article, in the app's language where
   there is one, fetched through a node
+- A photo on a place's page, with its author and licence, where OpenStreetMap links to one on Wikimedia Commons or to
+  a Wikidata item that has one. Pictures linked on other sites are not shown: nothing says they may be
 - Opening hours, phone and website for search results and places tapped on the map, from the node's lists of places
   (`--places`), matched by name and position
 - Results as cards with filters (open now, takeaway, delivery, outdoor seating, wheelchair) and order by distance;

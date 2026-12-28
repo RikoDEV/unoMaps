@@ -422,7 +422,7 @@
     <string name="abroad_off">Poza Polską ostrzeżenia o policji i fotoradarach są wyłączone</string>
     <string name="privacy_title">Polityka prywatności</string>
     <string name="privacy_note">Co opuszcza telefon i kto to dostaje</string>
-    <string name="privacy_updated">Ostatnia zmiana: 26 grudnia 2026</string>
+    <string name="privacy_updated">Ostatnia zmiana: 28 grudnia 2026</string>
     <string name="privacy_short">W skrócie</string>
     <string name="privacy_short_text">Nie ma kont, reklam ani analityki. Aplikacja z mapami nie działa jednak bez serwerów: aby narysować mapę, wyznaczyć trasę, wyszukać lub pokazać zgłoszenia, telefon wysyła im dane, w tym Twoje położenie.</string>
     <string name="privacy_now">Twój adres internetowy</string>
@@ -446,6 +446,8 @@
     <string name="privacy_tiles_text">Obrazy mapy pochodzą bezpośrednio z OpenFreeMap, który otrzymuje Twój adres IP i informację, jaki fragment mapy oglądasz.</string>
     <string name="privacy_places">Photon (komoot) i Overpass</string>
     <string name="privacy_places_text">Nasz serwer przekazuje im wpisany tekst i zaokrągloną pozycję albo wskazany punkt lub obszar, ale nie Twój adres IP.</string>
+    <string name="privacy_wiki">Wikipedia i Wikimedia</string>
+    <string name="privacy_wiki_text">Dla miejsca z artykułem lub zdjęciem nasz serwer pyta je o nie po nazwie lub numerze, bez Twojego adresu IP.</string>
     <string name="privacy_voice">Mowa</string>
     <string name="privacy_voice_text">Wskazówki czyta silnik mowy Twojego telefonu, który ma własne zasady prywatności.</string>
     <string name="privacy_custom">Serwery, które dodasz</string>
@@ -647,6 +649,8 @@
     <string name="link_reviews">Połącz z moimi innymi opiniami</string>
     <string name="link_reviews_on">Podpisana Twoim kluczem recenzenta: każdy zobaczy, że te opinie pisze jedna osoba.</string>
     <string name="link_reviews_off">Ta opinia dostanie własny klucz i nie da się jej połączyć z innymi.</string>
+    <string name="photo_of">Zdjęcie: %1$s</string>
+    <string name="photo_page">Otwórz stronę zdjęcia</string>
     <string name="wikipedia_source">Z Wikipedii, CC BY-SA 4.0</string>
     <string name="whole_trip">Cała podróż: %1$s (%2$s)</string>
     <string name="done">Gotowe</string>

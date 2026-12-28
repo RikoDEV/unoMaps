@@ -69,6 +69,8 @@ private val services = mapSources + listOf(
     // Reviews are their authors', under CC BY 4.0.
     "Mangrove Reviews (CC BY 4.0)" to "https://mangrove.reviews",
     "Wikipedia (CC BY-SA 4.0)" to "https://www.wikipedia.org",
+    // Photos are their authors', named under each.
+    "Wikimedia Commons, Wikidata" to "https://commons.wikimedia.org",
     "Valhalla" to "https://github.com/valhalla/valhalla",
     // Road incidents, where a node has them: named so, as the access point's terms ask.
     "Krajowy Punkt Dostępowy GDDKiA" to "https://kpd.gddkia.gov.pl",
