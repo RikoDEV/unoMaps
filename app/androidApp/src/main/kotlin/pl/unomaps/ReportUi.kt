@@ -503,12 +503,13 @@ private fun <T> Grid(items: List<T>, columns: Int, item: @Composable (T, Modifie
 /** A large expressive shape that is the button, with its name under it. It gives under the finger. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ShapeButton(
-    category: Category?, glyph: Int, label: String, modifier: Modifier, usual: Boolean = false, onClick: () -> Unit,
+internal fun ShapeButton(
+    category: Category?, glyph: Int, label: String, modifier: Modifier, usual: Boolean = false,
+    size: Dp = 84.dp, onClick: () -> Unit,
 ) {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
-    val size by animateFloatAsState(if (pressed) 0.84f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
+    val scale by animateFloatAsState(if (pressed) 0.84f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
     Column(
         modifier
             .clip(MaterialTheme.shapes.extraLarge)
@@ -517,7 +518,7 @@ private fun ShapeButton(
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Badge(category, glyph, 84.dp, Modifier.graphicsLayer { scaleX = size; scaleY = size })
+        Badge(category, glyph, size, Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
         Text(
             label,
             Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp),

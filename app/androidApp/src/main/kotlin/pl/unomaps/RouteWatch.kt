@@ -27,7 +27,11 @@ private fun Route.line() = geometry.map { Point(it.lat, it.lng) }
 private fun Route.paces() = steps.map { it.distance to it.duration }
 
 /** What is reported along the routes on offer and the one being driven, however long they are. */
-class RouteWatch(private val plugins: () -> Plugins, private val community: () -> Community) {
+class RouteWatch(
+    private val plugins: () -> Plugins, private val community: () -> Community,
+    /** Whether cameras for the other direction are wanted too. */
+    private val camerasBoth: () -> Boolean,
+) {
     /** By route: the library's routes are large to compare and each answer brings new ones. */
     var offered by mutableStateOf<Map<Route, Obstacles>>(emptyMap(), neverEqualPolicy())
         private set
@@ -91,8 +95,9 @@ class RouteWatch(private val plugins: () -> Plugins, private val community: () -
         val line = route.line()
         val (heard, sections) = around(line)
         val slow = slow(line).orEmpty()
+        val both = camerasBoth()
         return withContext(Dispatchers.Default) {
-            obstacles(line, route.paces(), heard, slow).copy(measured = measuredOn(line, sections))
+            obstacles(line, route.paces(), heard, slow, both).copy(measured = measuredOn(line, sections))
         }
     }
 
@@ -121,9 +126,10 @@ class RouteWatch(private val plugins: () -> Plugins, private val community: () -
         }
         val (heard, sections) = around(line)
         val slow = slow(line).orEmpty()
+        val both = camerasBoth()
         val pace = paces
         drive = withContext(Dispatchers.Default) {
-            obstacles(line, pace, heard, slow).copy(measured = measuredOn(line, sections))
+            obstacles(line, pace, heard, slow, both).copy(measured = measuredOn(line, sections))
         }
         moved(left)
         return drive.found.filter { it.along > driveLength - left + 50 }

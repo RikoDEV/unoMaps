@@ -47,7 +47,9 @@ fun parseArea(json: String): Area {
     val cameras = o.optJSONArray("cameras").objects().map {
         Spot(
             it.getString("id"), if (it.optBoolean("red_light")) "red_light" else "camera",
-            Geo(it.getDouble("lat"), it.getDouble("lon")), it.number("bearing"), null, true,
+            Geo(it.getDouble("lat"), it.getDouble("lon")), it.number("bearing"), null,
+            // One the authority does not list may be gone, unless drivers have lately seen it.
+            !it.optBoolean("doubtful") || it.optInt("reports") > 0,
             it.number("limit")?.toInt()?.toUInt(),
         )
     }

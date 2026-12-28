@@ -5160,6 +5160,7 @@ dependencies = [
  "sha2",
  "tokio",
  "unomaps-core",
+ "unomaps-importer",
  "unomaps-issuer",
  "unomaps-relay",
 ]

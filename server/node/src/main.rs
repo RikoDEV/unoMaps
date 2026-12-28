@@ -19,9 +19,20 @@ struct Args {
     /// Other nodes to share with, by HTTP address.
     #[arg(long = "peer")]
     peers: Vec<String>,
-    /// The importer's output.
+    /// The importer's output, read again whenever the file changes.
     #[arg(long, env = "UNOMAPS_CAMERAS")]
     cameras: Option<PathBuf>,
+    /// With `--cameras` and `--valhalla`: the Overpass server asked once a day for cameras and sections as they are now,
+    /// or `off`. It must know areas, which one of your own may not.
+    #[arg(long, env = "UNOMAPS_CAMERAS_OVERPASS", default_value = "https://overpass-api.de/api/interpreter")]
+    cameras_overpass: String,
+    /// The country of those cameras, as two capital letters.
+    #[arg(long, env = "UNOMAPS_COUNTRY", default_value = "PL")]
+    country: String,
+    /// For Poland: the open data with the inspectorate's own list of cameras, which completes and checks the others, or
+    /// `off`.
+    #[arg(long, env = "UNOMAPS_CAMERAS_OFFICIAL", default_value = "https://api.dane.gov.pl/1.4/datasets/4364/resources")]
+    cameras_official: String,
     /// Lorry limits, from `unomaps-importer --restrictions`.
     #[arg(long, env = "UNOMAPS_RESTRICTIONS")]
     restrictions: Option<PathBuf>,
@@ -103,12 +114,16 @@ fn limit(text: &str) -> Result<(String, u32), String> {
 async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let secret = args.data.join("ohttp.secret");
+    let given = |url: String| Some(url).filter(|url| !url.is_empty() && url != "off");
     let node = Node::start(Config {
         issuers: args.issuers,
         revokers: args.revokers,
         peers: args.peers,
         data: Some(args.data),
         cameras: args.cameras,
+        cameras_overpass: given(args.cameras_overpass),
+        cameras_official: given(args.cameras_official).filter(|_| args.country == "PL"),
+        country: args.country,
         restrictions: args.restrictions,
         route_tiles: args.route_tiles,
         places: args.places,

@@ -2,7 +2,7 @@
 
 The same words as the app's Settings > About > Privacy policy page.
 
-Last updated 26 December 2026
+Last updated 28 December 2026
 
 ## In short
 
@@ -23,7 +23,9 @@ Our server software does not log requests or addresses. It may hold what a servi
 - **Downloaded maps:** Only if you download an area: the map server is asked for all its map, and our server for the routing and search data, cameras and truck limits of its areas (each about 250 km²).
 - **Search and places:** What you type, with your position rounded to about 1 km. When you long-press the map or ask what is nearby: that exact point or the area. When you search for a kind of place, such as a pharmacy: the area around you, or around the town you name. When you open a place found by its name: which object of the map it is, to fetch its hours and phone number, and a route to it from where you are, to show how long the drive takes. If you search by voice, your phone's own speech app listens and may send what you say to its maker, such as Google; unoMaps gets only the words.
 - **Opening hours:** To show them, where the places found stand (to about 100 m), not their names.
-- **Wikipedia:** For a place with an article, its title; a server fetches the summary and picture for you.\n- **Charging stations:** For a charging station you look at, its position; where a server's operator offers it, the server asks Open Charge Map for you.
+- **Wikipedia:** For a place with an article, its title; a server fetches the summary and picture for you.
+- **Photos:** For a place with a photo on Wikimedia Commons, the photo's name or the place's Wikidata number; a server fetches it for you.
+- **Charging stations:** For a charging station you look at, its position; where a server's operator offers it, the server asks Open Charge Map for you.
 - **Reviews:** To show them, the small area around the places on screen, not their names. When you publish a review: your stars and words, the name you sign with if you give one, the place and the time. It is public for anyone, under CC BY 4.0, signed with a key made for that place only, unless you choose to link it: linked reviews share one key, so anyone can see the same person wrote them. You can delete it in the app, but copies others have made stay.
 - **Reports and votes:** What you report (for an unmarked police car also its make, if you name it), the place, direction, a code for the road name, GPS accuracy and time, signed with a one-time key and no name. Other drivers see it, and it is copied to other unoMaps servers, which may be run by others. Later the app asks whether your reports and likes were confirmed, which tells the server this phone is interested in them.
 - **Speed sharing (on unless you turn it off, in Settings):** Short pieces of road with the speed you drove them, never the first 300 m of a trip, nor the last 300 m. A queue is sent sooner, so that others hear of it in time: on a main road once you are 50 m past that piece, on a motorway or expressway while you still stand in it.
@@ -70,7 +72,7 @@ Each server's operator answers for the data sent to it: write to the address it 
 
 # Polityka prywatności unoMaps (szkic, nieopublikowany)
 
-Ostatnia zmiana: 13 grudnia 2026
+Ostatnia zmiana: 28 grudnia 2026
 
 ## W skrócie
 
@@ -91,7 +93,9 @@ Nasze oprogramowanie serwerowe nie zapisuje zapytań ani adresów. Odpowiedzi us
 - **Pobrane mapy:** Tylko gdy pobierzesz obszar: serwer map dostaje zapytanie o całą jego mapę, a nasz serwer o dane do tras i wyszukiwania, fotoradary i ograniczenia dla ciężarówek w jego częściach (każda ok. 250 km²).
 - **Wyszukiwanie i miejsca:** Wpisany tekst i pozycja zaokrąglona do ok. 1 km. Po długim naciśnięciu mapy lub pytaniu o okolicę: dokładnie ten punkt albo ten obszar. Przy szukaniu rodzaju miejsca, np. apteki: obszar wokół Ciebie albo wokół podanej miejscowości. Po otwarciu miejsca znalezionego po nazwie: który to obiekt mapy, aby pobrać godziny otwarcia i telefon, oraz trasa do niego z Twojego położenia, aby pokazać czas dojazdu.
 - **Godziny otwarcia:** Aby je pokazać, położenie znalezionych miejsc (z dokładnością ok. 100 m), bez ich nazw.
-- **Wikipedia:** Dla miejsca z artykułem jego tytuł; serwer pobiera opis i zdjęcie za Ciebie.\n- **Stacje ładowania:** Dla oglądanej stacji ładowania jej położenie; jeśli operator serwera to oferuje, serwer pyta Open Charge Map za Ciebie.
+- **Wikipedia:** Dla miejsca z artykułem jego tytuł; serwer pobiera opis i zdjęcie za Ciebie.
+- **Zdjęcia:** Dla miejsca ze zdjęciem w Wikimedia Commons nazwa zdjęcia albo numer miejsca w Wikidanych; serwer pobiera je za Ciebie.
+- **Stacje ładowania:** Dla oglądanej stacji ładowania jej położenie; jeśli operator serwera to oferuje, serwer pyta Open Charge Map za Ciebie.
 - **Opinie:** Aby je pokazać, mały obszar wokół miejsc na ekranie, bez ich nazw. Gdy publikujesz opinię: gwiazdki i tekst, podpis, jeśli go podasz, miejsce i czas. Jest jawna dla każdego, na licencji CC BY 4.0, podpisana kluczem utworzonym tylko dla tego miejsca, chyba że wybierzesz połączenie: połączone opinie mają wspólny klucz, więc każdy zobaczy, że pisze je ta sama osoba. Możesz ją usunąć w aplikacji, ale kopie zrobione przez innych zostają.
 - **Zgłoszenia i głosy:** Co zgłaszasz, miejsce, kierunek, kod nazwy drogi, dokładność GPS i czas, podpisane jednorazowym kluczem, bez imienia. Widzą to inni kierowcy, a dane są kopiowane na inne serwery unoMaps, które mogą prowadzić inne osoby. Później aplikacja pyta, czy Twoje zgłoszenia i polubienia potwierdzono, więc serwer wie, że ten telefon się nimi interesuje.
 - **Udostępnianie prędkości (włączone, dopóki go nie wyłączysz w Ustawieniach):** Krótkie odcinki drogi z prędkością przejazdu, nigdy pierwsze ani ostatnie 300 m trasy. Korek jest wysyłany wcześniej, by inni dowiedzieli się na czas: na drodze głównej, gdy miniesz ten odcinek o 50 m, na autostradzie i drodze ekspresowej już wtedy, gdy w nim stoisz.

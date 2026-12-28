@@ -36,7 +36,10 @@ data class Place(
 )
 
 /** What else is kept of a place's tags, to show on its page and to narrow a search by. */
-private val EXTRA_TAGS = listOf("cuisine", "takeaway", "delivery", "outdoor_seating", "wheelchair", "internet_access", "brand", "wikipedia")
+private val EXTRA_TAGS = listOf(
+    "cuisine", "takeaway", "delivery", "outdoor_seating", "wheelchair", "internet_access", "brand", "wikipedia", "wikidata",
+    "wikimedia_commons", "image",
+)
 
 /** `filter` is an Overpass tag filter; `tags` says the same to Photon. */
 enum class Category(

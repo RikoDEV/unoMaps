@@ -23,6 +23,14 @@ class ObstaclesTest {
     }
 
     @Test
+    fun speedCamerasForTheOtherDirectionCountOnlyWhenAskedFor() {
+        val heard = listOf("camera", "red_light", "crash").map { heard(it, 52.05, bearing = 180.0) } +
+            heard("camera", 52.07, bearing = 100.0)
+        assertTrue(obstacles(line, steps, heard).found.isEmpty())
+        assertEquals(listOf("camera52.05"), obstacles(line, steps, heard, camerasBoth = true).found.map { it.heard.id })
+    }
+
+    @Test
     fun aConfirmedJamCostsWhatItTakesBeyondTheRouter() {
         val jam = heard("jam", 52.02, end = 52.04)
         val found = obstacles(line, steps, listOf(jam))

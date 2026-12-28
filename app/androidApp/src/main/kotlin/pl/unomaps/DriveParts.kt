@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -210,8 +211,25 @@ fun LimitSign(limit: Limit, size: Dp) {
     }
 }
 
+/** The sign, or in its place our logo while no limit is known. */
+@Composable
+fun LimitOrLogo(limit: Limit?, size: Dp) {
+    if (limit != null) return LimitSign(limit, size)
+    // The launcher's picture has wide margins: drawn larger than its place, past them.
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(size * 1.7f))
+    }
+}
+
 /** Set where the speed capsule lies on another card: there it is sunk darker, so that the two read apart. */
 val LocalOnCard = staticCompositionLocalOf { false }
+
+/** The pill as every driving screen, the car's and the floating one have it. */
+@Composable
+fun SpeedPill(navigator: Navigator, onLook: ((Spot) -> Unit)? = null, onWrongLimit: (() -> Unit)? = null) = SpeedPill(
+    navigator.speed, navigator.limit, navigator.colour, navigator.watcher.far, navigator.overtakingBanned, onLook,
+    onWrongLimit,
+)
 
 /**
  * Limit sign and current speed in one capsule, and on a row under them what is coming, with how far it
@@ -236,12 +254,10 @@ fun SpeedPill(
     ) {
         Column(Modifier.padding(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                limit?.let {
-                    // One tap says the sign on the road reads otherwise.
-                    val wrong = if (onWrongLimit == null) Modifier else Modifier.clip(CircleShape)
-                        .clickable(onClickLabel = stringResource(R.string.kind_wrong_limit), onClick = onWrongLimit)
-                    Box(wrong) { LimitSign(it, 44.dp) }
-                }
+                // One tap says the sign on the road reads otherwise.
+                val wrong = if (onWrongLimit == null || limit == null) Modifier else Modifier.clip(CircleShape)
+                    .clickable(onClickLabel = stringResource(R.string.kind_wrong_limit), onClick = onWrongLimit)
+                Box(wrong) { LimitOrLogo(limit, 44.dp) }
                 if (noOvertaking) {
                     Image(
                         painterResource(R.drawable.ic_no_overtaking), stringResource(R.string.no_overtaking),

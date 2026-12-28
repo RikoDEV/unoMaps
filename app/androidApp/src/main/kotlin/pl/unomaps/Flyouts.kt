@@ -76,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -116,17 +117,20 @@ private fun Strip(
     }
 }
 
+/** The average so far, marked if it is not of the whole section. */
+private val SectionView.averageText: String
+    get() = (if (partial && average != null) "~" else "") + (average?.toString() ?: "–")
+
 /** An average-speed section in one line, under a warning that came up inside it. */
 @Composable
 private fun SectionLine(view: SectionView) {
     val (colour, ink) = stateColours(view.state)
-    val average = (if (view.partial && view.average != null) "~" else "") + (view.average?.toString() ?: "–")
     Strip(colour, ink) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(R.string.section_left, formatDistance(view.left)), style = MaterialTheme.typography.titleSmall)
             val advise = view.advise?.takeIf { view.state == SectionState.OVER }
             Text(
-                "${stringResource(R.string.section_avg)} $average" +
+                "${stringResource(R.string.section_avg)} ${view.averageText}" +
                     (advise?.let { "  ·  ${stringResource(R.string.section_advise)} $it" } ?: ""),
                 style = MaterialTheme.typography.titleSmall,
             )
@@ -221,7 +225,7 @@ private fun WarningContent(
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ConfirmCard(spot: Spot, swipe: Boolean, answer: (Boolean) -> Unit) {
+internal fun ConfirmCard(spot: Spot, swipe: Boolean, answer: (Boolean) -> Unit) {
     var dragged by remember(spot.id) { mutableFloatStateOf(0f) }
     var width by remember { mutableIntStateOf(0) }
     val far = with(LocalDensity.current) { 80.dp.toPx() }
@@ -492,11 +496,14 @@ fun Notice(watcher: Watcher, modifier: Modifier = Modifier) {
     Column(modifier) {
         Appearing(watcher.notice) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Toast(stringResource(it), if (it == R.string.report_thanks) R.drawable.ic_check else null)
+                Said(it)
             }
         }
     }
 }
+
+@Composable
+fun Said(notice: Int) = Toast(stringResource(notice), if (notice == R.string.report_thanks) R.drawable.ic_check else null)
 
 /**
  * "Still there?" about what was just passed. At the bottom of the screen: near the thumb, and clear of the road ahead,
@@ -579,39 +586,61 @@ fun SmallPanel(navigator: Navigator, modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                navigator.limit?.let { LimitSign(it, 32.dp) }
+                LimitOrLogo(navigator.limit, 32.dp)
                 Text(navigator.speed?.toString() ?: "–", fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black)
                 Text("km/h", style = MaterialTheme.typography.labelSmall)
             }
             val warning = watcher.warning
             val section = watcher.section
             // There is room for one strip. Too fast in a section matters more than what is ahead.
-            val tooFast = section?.state == SectionState.OVER && section.advise != null
-            if (warning != null && !tooFast) {
-                SmallStrip(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer) {
-                    Badge(categoryOf(warning.spot.kind), kindGlyph(warning.spot.kind), 26.dp)
-                    Text(formatDistance(warning.distance), style = MaterialTheme.typography.titleMedium)
-                }
-            } else if (section != null) {
-                val (colour, ink) = stateColours(section.state)
-                val average = (if (section.partial && section.average != null) "~" else "") + (section.average?.toString() ?: "–")
-                SmallStrip(colour, ink) {
-                    if (tooFast) SmallNumber("${section.advise}", R.string.section_advise)
-                    else SmallNumber(average, R.string.section_avg)
-                    SmallNumber(formatDistance(section.left), R.string.section_to_go)
-                }
-            }
+            val strip = Modifier.fillMaxWidth().padding(top = 3.dp)
+            if (warning != null && section?.tooFast != true) WarningStrip(warning, strip)
+            else if (section != null) SectionStrip(section, strip)
         }
     }
 }
 
+private val SectionView.tooFast get() = state == SectionState.OVER && advise != null
+
+/** What is coming, where there is no room for its card: in the small window and under the floating pill. */
 @Composable
-private fun SmallStrip(colour: Color, ink: Color, inside: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxWidth().padding(top = 3.dp), shape = RoundedCornerShape(12.dp), color = colour, contentColor = ink) {
+fun WarningStrip(warning: Warning, modifier: Modifier = Modifier, shadow: Dp = 0.dp, named: Boolean = false) = SmallStrip(
+    MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, modifier, shadow,
+) {
+    Badge(categoryOf(warning.spot.kind), kindGlyph(warning.spot.kind), 26.dp)
+    Text(formatDistance(warning.distance), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+    if (named) {
+        Text(
+            listOfNotNull(
+                spotNameAndSource(LocalContext.current, warning.spot),
+                stringResource(R.string.other_side).takeIf { warning.otherSide },
+            ).joinToString(" · "),
+            Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** How a section is going, in the same places. */
+@Composable
+fun SectionStrip(section: SectionView, modifier: Modifier = Modifier, shadow: Dp = 0.dp) {
+    val (colour, ink) = stateColours(section.state)
+    SmallStrip(colour, ink, modifier, shadow) {
+        if (section.tooFast) SmallNumber("${section.advise}", R.string.section_advise)
+        else SmallNumber(section.averageText, R.string.section_avg)
+        SmallNumber(formatDistance(section.left), R.string.section_to_go)
+    }
+}
+
+@Composable
+private fun SmallStrip(
+    colour: Color, ink: Color, modifier: Modifier, shadow: Dp, inside: @Composable RowScope.() -> Unit,
+) {
+    Surface(modifier, shape = RoundedCornerShape(12.dp), color = colour, contentColor = ink, shadowElevation = shadow) {
         Row(
-            Modifier.padding(vertical = 2.dp).heightIn(min = 30.dp),
-            Arrangement.SpaceEvenly, Alignment.CenterVertically,
-        ) { inside() }
+            Modifier.padding(horizontal = 8.dp, vertical = 2.dp).heightIn(min = 30.dp),
+            Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically, content = inside,
+        )
     }
 }
 

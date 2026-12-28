@@ -54,6 +54,15 @@ no direction of travel, so an incident warns both ways, and only its starting po
 marked at one end. Works that only lower the speed limit are left out. The documented route is registering with the
 [National Access Point](https://kpd.gddkia.gov.pl); reuse asks that it be named as the source.
 
+With `--cameras` and `--valhalla` the node also asks `--cameras-overpass`, the public server unless told otherwise, once
+a day for the cameras and sections of `--country` as they are now. It keeps them in its data folder and serves whichever
+is newer, that list or the importer's file. `--cameras-overpass off` leaves only the file.
+
+For Poland it also reads the inspectorate's own list of cameras (GITD's CANARD, [open data](https://dane.gov.pl/pl/dataset/4364)
+under CC0, renewed twice a year). Official cameras missing from OpenStreetMap are added, for both directions, as the list
+does not say which way they look. Those it does not have are kept but marked as doubtful, and the app calls them
+possible. `--cameras-official off` leaves this out.
+
 The importer asks the router for the road between the two ends of each section. `--valhalla` also makes a node refuse
 reports that are not near a road. A second node needs only the address of the first: messages travel by gossip, and each
 node fetches its peers' messages every 30 seconds to fill gaps.
@@ -110,7 +119,8 @@ that nothing about a pilot is passed on. Whatever converts a source into it need
 A node asks them for the phone: `/v1/route` and `/v1/match` go to `--valhalla`, `/v1/search` and `/v1/reverse` to
 `--photon`, `/v1/nearby` to `--overpass`, `/v1/reviews` (read by small area; a signed review to
 publish) to `--reviews`. `/v1/wiki?page=pl:Title&lang=en` and
-`/v1/wiki/picture` pass to `--wikipedia`. `/v1/charging?at=lat,lon` asks Open Charge Map what is at a charging station,
+`/v1/wiki/picture` pass to `--wikipedia`. With that set, `/v1/photo?of=File:Name.jpg`, or `of=Q42` for a Wikidata item,
+finds a place's photo on Wikimedia Commons with its author and licence. `/v1/charging?at=lat,lon` asks Open Charge Map what is at a charging station,
 with your own key (free from openchargemap.org) in `UNOMAPS_OPENCHARGEMAP_KEY`; `?near=lat,lon` asks for those within
 10 km, to mark a search's results in one question. Answers are cut to what the app shows and held for a day. It is
 optional: without a key the node answers 501, the app asks its other nodes, and if none offers it shows the station

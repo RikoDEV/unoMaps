@@ -239,6 +239,10 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     var article by mutableStateOf<Article?>(null)
         private set
 
+    /** A photo of the selected place, where the map links to one. */
+    var photo by mutableStateOf<Photo?>(null)
+        private set
+
     /** What is at the selected charging station, once a server has said; stays null where none offers that. */
     var charging by mutableStateOf<Charging?>(null)
         private set
@@ -258,6 +262,7 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     fun select(place: Place?) {
         detail?.cancel()
         article = null
+        photo = null
         charging = null
         selected = place
         if (place == null) return
@@ -270,6 +275,7 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
             if (selected == place) selected = listed
             val fuller = PlaceApi.details(listed)
             if (selected == listed) selected = fuller
+            launch { photo = photo(fuller) }
             val page = fuller.extras["wikipedia"] ?: return@launch
             article = article(page, getApplication<Application>().resources.configuration.locales[0].language)
         }
@@ -286,6 +292,7 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
         results = emptyList()
         selected = null
         article = null
+        photo = null
         loading = false
         message = null
     }

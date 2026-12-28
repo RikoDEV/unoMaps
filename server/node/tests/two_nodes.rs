@@ -201,6 +201,80 @@ async fn a_known_camera_is_confirmed_not_doubled_and_far_places_are_refused() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_newer_camera_file_is_read_without_a_restart_and_a_broken_one_is_not() {
+    let issuer = serve(unomaps_issuer::router(Arc::new(unomaps_issuer::Issuer::open(None).unwrap()))).await;
+    let file = std::env::temp_dir().join(format!("unomaps-newer-cameras-{}.json", std::process::id()));
+    let write = |text: &str, age: u64| {
+        std::fs::write(&file, text).unwrap();
+        let written = std::time::SystemTime::now() - Duration::from_secs(age);
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(written).unwrap();
+    };
+    let list = |id: &str| format!(r#"{{"cameras":[{{"id":"{id}","red_light":true,"lat":52.2,"lon":21.0,"bearing":null,"limit":null}}],"sections":[]}}"#);
+    write(&list("n1"), 300);
+    let config = Config { issuers: vec![issuer], cameras: Some(file.clone()), sync_seconds: 1, ..Config::default() };
+    let node = serve(router(Node::start(config).await.unwrap())).await;
+    assert_eq!(area(&node).await.cameras[0].id, "n1");
+    write(&list("n2"), 200);
+    wait_for(&node, |a| a.cameras.len() == 1 && a.cameras[0].id == "n2").await;
+    write("{\"cameras\":[", 100);
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(area(&node).await.cameras[0].id, "n2");
+    std::fs::remove_file(file).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn day_old_cameras_are_asked_for_anew_and_kept_over_a_restart() {
+    let issuer = serve(unomaps_issuer::router(Arc::new(unomaps_issuer::Issuer::open(None).unwrap()))).await;
+    let data = std::env::temp_dir().join(format!("unomaps-daily-cameras-{}", std::process::id()));
+    std::fs::create_dir_all(&data).unwrap();
+    let imported = data.join("imported.json");
+    let list = |id: &str| format!(r#"{{"cameras":[{{"id":"{id}","red_light":false,"lat":52.2,"lon":21.0,"bearing":null,"limit":50}}],"sections":[]}}"#);
+    let write = |id: &str, days: u64| {
+        std::fs::write(&imported, list(id)).unwrap();
+        let written = std::time::SystemTime::now() - Duration::from_secs(days * 86_400);
+        std::fs::File::options().write(true).open(&imported).unwrap().set_modified(written).unwrap();
+    };
+    let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = asked.clone();
+    let overpass = serve(axum::Router::new().route("/", axum::routing::post(move |question: String| {
+        count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        async move {
+            assert!(question.contains("PL"));
+            let camera = |id: i64| serde_json::json!({ "type": "node", "id": id, "lat": 52.2, "lon": 21.0, "tags": { "highway": "speed_camera" } });
+            axum::Json(serde_json::json!({ "elements": [camera(1), camera(2)] }))
+        }
+    }))).await;
+    let config = Config {
+        issuers: vec![issuer], cameras: Some(imported.clone()), data: Some(data.clone()), sync_seconds: 1,
+        valhalla: Some("http://127.0.0.1:9".into()), cameras_overpass: Some(overpass), country: "PL".into(), ..Config::default()
+    };
+    let asked = || asked.load(std::sync::atomic::Ordering::SeqCst);
+
+    // A list of today is not asked about.
+    write("n1", 0);
+    let node = serve(router(Node::start(Config { data: Some(data.join("fresh")), ..config.clone() }).await.unwrap())).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!((area(&node).await.cameras.len(), asked()), (1, 0));
+
+    write("n1", 2);
+    let node = serve(router(Node::start(config.clone()).await.unwrap())).await;
+    wait_for(&node, |a| a.cameras.len() == 2).await;
+    assert_eq!(std::fs::read_to_string(&imported).unwrap(), list("n1"));
+    // The next node to start there has it at once and asks nobody. It cannot open the store the first one holds.
+    let again = data.join("again");
+    std::fs::create_dir_all(&again).unwrap();
+    std::fs::copy(data.join("cameras.json"), again.join("cameras.json")).unwrap();
+    let node = serve(router(Node::start(Config { data: Some(again), ..config }).await.unwrap())).await;
+    assert_eq!(area(&node).await.cameras.len(), 2);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(asked(), 1);
+    // Another country's map wins over the list kept of the one before.
+    write("n9", 1);
+    wait_for(&node, |a| a.cameras.len() == 1 && a.cameras[0].id == "n9").await;
+    let _ = std::fs::remove_dir_all(data);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn fifty_noisy_reports_split_between_two_nodes_are_the_same_single_marker() {
     let issuer = serve(unomaps_issuer::router(Arc::new(unomaps_issuer::Issuer::open(None).unwrap()))).await;
     let config = Config { issuers: vec![issuer.clone()], sync_seconds: 1, ..Config::default() };
@@ -489,6 +563,42 @@ async fn wikipedia_is_asked_in_the_readers_language_and_only_for_pages_and_its_o
     assert_eq!(elsewhere.status().as_u16(), 400);
     let outside = get("/picture?url=https%3A%2F%2Fupload.wikimedia.org%2Fwikipedia%2F..%2Fa.jpg").await.unwrap();
     assert_eq!(outside.status().as_u16(), 400);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_photo_comes_with_its_author_and_licence_or_not_at_all() {
+    use axum::http::Uri;
+    let wiki = serve(axum::Router::new().fallback(|uri: Uri| async move {
+        let query = uri.query().unwrap().to_string();
+        if uri.path() == "/www.wikidata.org/w/api.php" {
+            let claim = |rank: &str, file: &str| serde_json::json!({ "rank": rank, "mainsnak": { "datavalue": { "value": file } } });
+            let has = query.contains("entity=Q42&property=P18");
+            let all = if has { vec![claim("normal", "Old.jpg"), claim("preferred", "Castle & moat.jpg")] } else { vec![] };
+            return serde_json::json!({ "claims": { "P18": all } }).to_string();
+        }
+        assert_eq!(uri.path(), "/commons.wikimedia.org/w/api.php");
+        let title = query.rsplit_once("titles=").unwrap().1.to_string();
+        let mut about = serde_json::json!({ "Artist": { "value": "<a href=\"//x\">Ann &amp;  Bob</a>" } });
+        if !title.contains("Unlicensed") {
+            about["LicenseShortName"] = serde_json::json!({ "value": "CC BY-SA 4.0" });
+        }
+        let info = serde_json::json!({ "thumburl": "https://upload.wikimedia.org/wikipedia/a.jpg", "descriptionurl": title, "extmetadata": about });
+        serde_json::json!({ "query": { "pages": [{ "imageinfo": [info] }] } }).to_string()
+    }))
+    .await;
+    let config = Config { wikipedia: Some(format!("{wiki}/{{lang}}")), sync_seconds: 3600, ..Config::default() };
+    let node = serve(router(Node::start(config).await.unwrap())).await;
+    let get = |of: &str| reqwest::get(format!("{node}/v1/photo?of={of}"));
+    let photo: serde_json::Value = get("Q42").await.unwrap().json().await.unwrap();
+    assert_eq!(photo["page"], "File%3ACastle+%26+moat.jpg");
+    assert_eq!(photo["author"], "Ann & Bob");
+    assert_eq!(photo["licence"], "CC BY-SA 4.0");
+    assert_eq!(photo["url"], "https://upload.wikimedia.org/wikipedia/a.jpg");
+    let named: serde_json::Value = get("File:Gate.jpg").await.unwrap().json().await.unwrap();
+    assert_eq!(named["page"], "File%3AGate.jpg");
+    for (of, status) in [("Q7", 404), ("File:Unlicensed.jpg", 404), ("File:a%7CFile:b", 400), ("Q1x", 400), ("Category:Castles", 400), ("File:", 400)] {
+        assert_eq!(get(of).await.unwrap().status().as_u16(), status, "{of}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

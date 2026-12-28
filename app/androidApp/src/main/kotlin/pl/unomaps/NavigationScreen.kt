@@ -450,10 +450,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                 if (navigator.state.isCalculatingNewRoute) Toast(stringResource(R.string.rerouting))
                 if (navigator.state.tripState is TripState.Complete) Toast(stringResource(R.string.arrived))
                 DriveCards(navigator.watcher, Modifier.onGloballyPositioned { cards = it.boundsInRoot() }, onLook = look) {
-                    SpeedPill(
-                        navigator.speed, navigator.limit, navigator.colour, navigator.watcher.far,
-                        navigator.overtakingBanned, look, onWrongLimit = navigator.watcher::wrongLimit
-                    )
+                    SpeedPill(navigator, look, navigator.watcher::wrongLimit)
                 }
                 RoadFacts(facts, { facts = emptyList() })
             }

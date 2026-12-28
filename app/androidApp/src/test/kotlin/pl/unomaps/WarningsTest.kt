@@ -13,4 +13,16 @@ class WarningsTest {
         val silenced = WarningSettings(sounds = mapOf(Category.TRUCK to Sound.Silent))
         assertEquals(Sound.Silent, silenced.sound(Category.TRUCK, "weight_limit"))
     }
+
+    @Test
+    fun camerasForTheOtherDirectionAreOffUntilAskedFor() {
+        assertEquals(false, WarningSettings.fromJson("{}").camerasBoth)
+        assertEquals(true, WarningSettings.fromJson(WarningSettings(camerasBoth = true).toJson()).camerasBoth)
+    }
+
+    @Test
+    fun theSecondBeepIsOnUntilSwitchedOff() {
+        assertEquals(true, WarningSettings.fromJson("{}").closeBeep)
+        assertEquals(false, WarningSettings.fromJson(WarningSettings(closeBeep = false).toJson()).closeBeep)
+    }
 }

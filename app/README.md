@@ -18,6 +18,8 @@ Works, checked on an Android 14 emulator (not yet on a real phone):
   its own key unless the writer chooses to link their reviews
 - A few lines and a picture from Wikipedia for places OpenStreetMap links to an article, in the app's language where
   there is one, fetched through a node
+- A photo on a place's page, with its author and licence, where OpenStreetMap links to one on Wikimedia Commons or to
+  a Wikidata item that has one. Pictures linked on other sites are not shown: nothing says they may be
 - Opening hours, phone and website for search results and places tapped on the map, from the node's lists of places
   (`--places`), matched by name and position
 - Results as cards with filters (open now, takeaway, delivery, outdoor seating, wheelchair) and order by distance;
@@ -141,7 +143,9 @@ Checked on an emulator against local servers and a command-line "second phone", 
   five seconds
 - Warning cards with distance, the one after next; police on the other side
 - From the chosen 1, 2 or 3 km the next thing is only in the speedometer, silent; card and voice come at 500 m (20 s
-  away at speed). The card only warns, and is swiped away; what a driver knows of the thing is asked once it is passed
+  away at speed). Cameras and police chime once more at 200 m (6 s away at speed), unless switched off or told of less
+  than 5 s before. Speed cameras for the other direction are told of only if switched on, as on the other side; on the
+  map while driving they always show. The card only warns, and is swiped away; what a driver knows of the thing is asked once it is passed
 - Trust stamps: a report of yours that others confirm earns one, asked for 5 to 20 minutes later while the app is in
   use; your next report spends it and is believed at once. Nothing in the app shows how many are held
 - Thanks: when others like what you reported or liked, a card says how many drivers it helped, once no warning is
@@ -162,6 +166,9 @@ on a road 40-150 m beside one.
   "alerts only" kept them quiet. Nobody has listened to them
 - A jam stretch drawn on the map; light theme of the map and settings; settings and driving in landscape
 
+Before a chime or words over Bluetooth the app plays half a second of silence, as a sleeping link swallows what comes first;
+as a phone call, it waits up to 3 s for the call's link. The order was checked on an emulator, with the phone's speaker.
+
 Not checked: Bluetooth and call-channel output, a tunnel on a phone, anything on a real phone.
 
 Limits:
@@ -170,7 +177,7 @@ Limits:
 - Police within 20 m of the line, or across on the left under the same name, are warned of: a road alongside that close
   or that alike is not told apart
 - The floating button offers four kinds of report, without subtypes or "other side". Dragged to the cross at the bottom it
-  is gone until the app is left again
+  is gone until the app is left again; moved elsewhere, it is there the next time too
 - Sections have no tolerance of their own beyond the one for cameras, and a limit that changes inside one is not known
 - Where the road splits just before a reported thing, only a chime until it is clear which way the car takes
 - No Play Integrity check
@@ -326,8 +333,8 @@ build compiles the shared [core](../core) for the phone and generates its Kotlin
 
 Screenshot tests render the turn banner, speed pill, what-is-ahead card and position marker, light and dark, on the
 computer (`androidApp/src/screenshotTest`). `./gradlew validateDebugScreenshotTest` compares them with the pictures in
-`androidApp/src/screenshotTestDebug/reference`; after a change that is meant, `updateDebugScreenshotTest` writes new
-ones. They are not in CI: the reference pictures were made on Windows.
+`androidApp/src/screenshotTestDebug/reference`, which are not in git: `updateDebugScreenshotTest` makes them, before the
+first change to compare and again after one that is meant. They are not in CI.
 
 ## Release build
 

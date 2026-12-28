@@ -14,6 +14,9 @@ pub struct Camera {
     /// How many drivers have lately reported a camera here.
     #[serde(default)]
     pub reports: usize,
+    /// The authority's own list has none here: gone, or newer than the list.
+    #[serde(default)]
+    pub doubtful: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

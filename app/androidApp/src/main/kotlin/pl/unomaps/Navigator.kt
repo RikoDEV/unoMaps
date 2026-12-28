@@ -376,7 +376,7 @@ class Navigator(private val app: Application) {
         private set
 
     /** The app's theme as last drawn, for what is drawn outside it. */
-    var dark = false
+    var dark by mutableStateOf(false)
     var colour by mutableStateOf(SpeedColour.Normal)
         private set
 
@@ -546,7 +546,7 @@ class Navigator(private val app: Application) {
     val bubble = Bubble(app, scope, this)
 
     /** Reports, jams and closures along the routes, offered and driven. */
-    val routeWatch: RouteWatch = RouteWatch({ watcher.plugins }) { watcher.community }
+    val routeWatch: RouteWatch = RouteWatch({ watcher.plugins }, { watcher.community }) { warnings.camerasBoth }
 
     /** Closures already answered with another way, or with the news that there is none. */
     private val rerouted = HashSet<String>()
@@ -1021,7 +1021,9 @@ class Navigator(private val app: Application) {
 
     private fun judge(signed: Int?, road: Road?) {
         // At a camera and in a section their own limit counts, with a tolerance of its own.
-        val camera = watcher.warning?.takeIf { categoryOf(it.spot.kind) == Category.CAMERA && it.distance < 500 }
+        // One for the other direction says nothing of this one's limit.
+        val camera = watcher.warning
+            ?.takeIf { categoryOf(it.spot.kind) == Category.CAMERA && it.distance < 500 && !it.otherSide }
         val section = watcher.section
         val own = camera?.spot?.limit ?: section?.limit
         val settings = if (camera == null && section == null) settings else settings.copy(

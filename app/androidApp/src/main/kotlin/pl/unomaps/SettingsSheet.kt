@@ -237,6 +237,11 @@ fun SoundPage(navigator: Navigator) {
             SwitchRow(it, R.string.chime_only, warnings.chimeOnly, R.drawable.ic_s_chime) { on -> navigator.change(warnings.copy(chimeOnly = on)) }
         }
         row {
+            SwitchRow(it, R.string.close_beep, warnings.closeBeep, R.drawable.ic_s_repeat, R.string.close_beep_note) { on ->
+                navigator.change(warnings.copy(closeBeep = on))
+            }
+        }
+        row {
             SwitchRow(it, R.string.say_weight, warnings.sayWeight, R.drawable.ic_g_weight) { on -> navigator.change(warnings.copy(sayWeight = on)) }
         }
         row {
@@ -348,6 +353,11 @@ fun AlertsPage(navigator: Navigator) {
                 },
                 leading = { RowIcon(R.drawable.ic_s_ruler) },
             ) { reach -> navigator.change(warnings.copy(reach = reach)) }
+        }
+        row {
+            SwitchRow(it, R.string.cameras_both, warnings.camerasBoth, R.drawable.ic_g_speed_camera, R.string.cameras_both_note) { on ->
+                navigator.change(warnings.copy(camerasBoth = on))
+            }
         }
         row { SwitchRow(it, R.string.show_next, warnings.showNext, R.drawable.ic_s_next) { on -> navigator.change(warnings.copy(showNext = on)) } }
         row { SwitchRow(it, R.string.swipe_confirm, warnings.swipe, R.drawable.ic_swipe) { on -> navigator.change(warnings.copy(swipe = on)) } }

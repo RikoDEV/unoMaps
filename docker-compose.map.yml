@@ -47,6 +47,9 @@ services:
     environment:
       UNOMAPS_VALHALLA: http://valhalla:8002
       UNOMAPS_CAMERAS: /map/cameras.json
+      UNOMAPS_COUNTRY: ${MAP_COUNTRY:-PL}
+      UNOMAPS_CAMERAS_OVERPASS:
+      UNOMAPS_CAMERAS_OFFICIAL:
       UNOMAPS_RESTRICTIONS: /map/restrictions.json
       UNOMAPS_PLACES: /map/places
       UNOMAPS_ROUTE_TILES: /map/tiles

@@ -4,6 +4,7 @@
 //! or missed a message still ends up with the same set.
 
 pub mod incidents;
+mod cameras;
 mod flights;
 mod hidden;
 mod presence;
@@ -29,7 +30,7 @@ use iroh_gossip::{Event, Gossip, GossipSender, TopicId};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use unomaps_core::revocation::Revocation;
-use unomaps_core::cameras::{Camera, Cameras};
+use unomaps_core::cameras::Camera;
 use unomaps_core::crypto::{IssuerKeys, verify};
 use unomaps_core::geo::{cell_of, metres, region_of, regions_in, turn};
 use unomaps_core::merge::Marker;
@@ -67,6 +68,11 @@ pub struct Config {
     pub peers: Vec<String>,
     pub data: Option<PathBuf>,
     pub cameras: Option<PathBuf>,
+    /// An Overpass server that knows areas, asked once a day for newer cameras in `country`, two capital letters.
+    pub cameras_overpass: Option<String>,
+    pub country: String,
+    /// The list of files of the inspectorate's open data, which has the official cameras of Poland.
+    pub cameras_official: Option<String>,
     /// The importer's lorry limits.
     pub restrictions: Option<PathBuf>,
     /// The router's tile folder, handed to phones that route by themselves offline.
@@ -114,7 +120,7 @@ pub struct Node {
     keys: RwLock<BTreeMap<(String, u32), IssuerKeys>>,
     /// Each issuer's keys for trust stamps.
     stamps: RwLock<BTreeMap<String, Vec<StampKey>>>,
-    cameras: Cameras,
+    cameras: cameras::List,
     limits: limits::Limits,
     flights: flights::Flights,
     hidden: hidden::Hidden,
@@ -137,10 +143,7 @@ pub struct Node {
 
 impl Node {
     pub async fn start(config: Config) -> anyhow::Result<Arc<Node>> {
-        let cameras = match &config.cameras {
-            Some(file) => serde_json::from_slice(&std::fs::read(file)?)?,
-            None => Cameras::default(),
-        };
+        let cameras = cameras::List::open(&config)?;
         let limits = config.restrictions.as_deref().map(limits::Limits::read).transpose()?.unwrap_or_default();
         let flights = flights::Flights::new(config.flights.clone());
         let hidden = hidden::Hidden::new(config.hidden.clone());
@@ -193,6 +196,7 @@ impl Node {
         });
         node.refresh_keys().await;
         node.join(gossip).await?;
+        cameras::keep_current(&node);
         let running = node.clone();
         tokio::spawn(async move {
             let every = Duration::from_secs(running.config.sync_seconds.max(1));
@@ -203,6 +207,7 @@ impl Node {
                 running.catch_up().await;
                 running.tend_traffic();
                 running.tend_incidents().await;
+                running.cameras.tend();
                 running.store.lock().unwrap().forget_before(today().saturating_sub(1));
                 running.store.lock().unwrap().forget_errors(now());
                 tokio::time::sleep(every).await;
@@ -555,8 +560,9 @@ impl Node {
     pub fn area(&self, cells: &HashSet<&str>) -> Area {
         let markers = self.store.lock().unwrap().markers(now(), &self.genuine());
         let inside = |lat: f64, lon: f64| cells.contains(cell_of(lat, lon).as_str());
+        let known = self.cameras.now();
         let mut cameras: Vec<Camera> =
-            self.cameras.cameras.iter().filter(|c| inside(c.lat, c.lon)).cloned().collect();
+            known.cameras.iter().filter(|c| inside(c.lat, c.lon)).cloned().collect();
         // A report of a camera where the map has one confirms it, and is not a second marker.
         let markers: Vec<Marker> = markers
             .into_iter()
@@ -583,8 +589,7 @@ impl Node {
             drivers: self.presence.count(cells.iter().copied(), now()),
             markers: markers.into_iter().filter(|m| !hidden.contains(&m.id)).collect(),
             cameras,
-            sections: self
-                .cameras
+            sections: known
                 .sections
                 .iter()
                 .filter(|s| s.shape.iter().any(|p| inside(p[0], p[1])))
@@ -595,7 +600,7 @@ impl Node {
 
     /// Cameras whose direction the map does not give: they warn both ways until someone looks.
     fn cameras_to_review(&self) -> Vec<Camera> {
-        self.cameras.cameras.iter().filter(|c| c.bearing.is_none()).cloned().collect()
+        self.cameras.now().cameras.iter().filter(|c| c.bearing.is_none()).cloned().collect()
     }
 }
 

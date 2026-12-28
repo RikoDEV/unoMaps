@@ -25,4 +25,14 @@ class ReportsTest {
         assertEquals(listOf("a", "b"), addresses(" ", "a,b"))
         assertEquals(listOf("c", "d"), addresses("c\n d ,", "a"))
     }
+
+    @Test
+    fun aCameraTheAuthorityDoesNotListIsOnlyPossibleUntilDriversSeeIt() {
+        fun camera(rest: String) = parseArea(
+            """{"cameras":[{"id":"n5","red_light":false,"lat":52.1,"lon":21.0,"bearing":null,"limit":70$rest}]}""",
+        ).spots.single().confirmed
+        assertEquals(true, camera(""))
+        assertEquals(false, camera(""","doubtful":true,"reports":0"""))
+        assertEquals(true, camera(""","doubtful":true,"reports":2"""))
+    }
 }

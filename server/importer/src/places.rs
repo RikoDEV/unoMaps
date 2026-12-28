@@ -21,8 +21,10 @@ const NAMELESS: [&str; 6] =
     ["amenity=fuel", "amenity=parking", "amenity=charging_station", "amenity=atm", "amenity=pharmacy", "shop=car_repair"];
 
 /// What else is kept of the tags, for a place's page and for searching by cuisine.
-const EXTRAS: [&str; 8] =
-    ["cuisine", "takeaway", "delivery", "outdoor_seating", "wheelchair", "internet_access", "brand", "wikipedia"];
+const EXTRAS: [&str; 11] = [
+    "cuisine", "takeaway", "delivery", "outdoor_seating", "wheelchair", "internet_access", "brand", "wikipedia", "wikidata",
+    "wikimedia_commons", "image",
+];
 
 /// One line to be, still without its position.
 #[derive(Default, Debug, PartialEq)]
