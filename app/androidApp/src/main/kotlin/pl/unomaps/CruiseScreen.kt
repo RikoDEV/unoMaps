@@ -149,10 +149,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
                 }
             }
             DriveCards(navigator.watcher, Modifier.onGloballyPositioned { cards = it.boundsInRoot() }, onLook = look) {
-                    SpeedPill(
-                        navigator.speed, navigator.limit, navigator.colour, navigator.watcher.far,
-                        navigator.overtakingBanned, look, onWrongLimit = navigator.watcher::wrongLimit
-                    )
+                    SpeedPill(navigator, look, navigator.watcher::wrongLimit)
                 }
             RoadFacts(facts, { facts = emptyList() })
         }

@@ -376,7 +376,7 @@ class Navigator(private val app: Application) {
         private set
 
     /** The app's theme as last drawn, for what is drawn outside it. */
-    var dark = false
+    var dark by mutableStateOf(false)
     var colour by mutableStateOf(SpeedColour.Normal)
         private set
 
