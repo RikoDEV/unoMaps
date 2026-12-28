@@ -1,5 +1,6 @@
 //! What both the importer and the node make cameras and average-speed sections with.
 
+pub mod official;
 pub mod refresh;
 
 use std::collections::{HashMap, HashSet};
@@ -165,7 +166,7 @@ pub fn build(found: &Found, router: Option<&str>) -> (Cameras, usize) {
         });
         cameras.insert(
             *id,
-            Camera { id: format!("n{id}"), red_light: false, lat, lon, bearing: watched, limit: tags.limit, reports: 0 },
+            Camera { id: format!("n{id}"), red_light: false, lat, lon, bearing: watched, limit: tags.limit, reports: 0, doubtful: false },
         );
     }
 
@@ -189,6 +190,7 @@ pub fn build(found: &Found, router: Option<&str>) -> (Cameras, usize) {
                         bearing: None,
                         limit: None,
                         reports: 0,
+                        doubtful: false,
                     });
                     camera.red_light |= e.kind == "traffic_signals";
                     camera.limit = camera.limit.or(e.limit);

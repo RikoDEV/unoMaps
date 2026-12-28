@@ -118,7 +118,8 @@ docker compose run --rm tiles rebuild && docker compose up -d --force-recreate  
 Cameras and average-speed sections need neither: the node asks a public Overpass server for them once a day and keeps
 them among its own data. An answer that is cut short, or that lacks most of what was there before, is thrown away and
 asked for again an hour later; `docker compose logs node` tells how it went. For a country other than Poland set
-`MAP_COUNTRY` too. `UNOMAPS_CAMERAS_OVERPASS=off` switches it off.
+`MAP_COUNTRY` too. `UNOMAPS_CAMERAS_OVERPASS=off` switches it off. In Poland the inspectorate's open list
+of cameras is read along with them, to add those missing and mark those it does not know.
 
 Back up the `issuer` and `node` volumes: they hold the keys and the reports.
 

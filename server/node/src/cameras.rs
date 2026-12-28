@@ -1,12 +1,12 @@
 //! The cameras and average-speed sections the node serves: the importer's file, or the node's own newer list. The node
-//! asks an Overpass server for one once a day and keeps it among its data, as the importer's file may not be its to write.
+//! asks an Overpass server for one once a day, checks it against the inspectorate's own, and keeps it among its data, as the importer's file may not be its to write.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock, RwLockReadGuard};
 use std::time::{Duration, SystemTime};
 
 use unomaps_core::cameras::Cameras;
-use unomaps_importer::{refresh, summary};
+use unomaps_importer::{official, refresh, summary};
 
 use crate::{Config, Node};
 
@@ -86,10 +86,37 @@ impl List {
         DAY.saturating_sub(age)
     }
 
-    fn refresh(&self, overpass: &str, country: &str, router: &str) -> anyhow::Result<()> {
+    /// The inspectorate's list, or the one kept from last time when theirs cannot be had.
+    fn official(&self, resources: &str) -> anyhow::Result<Vec<official::Device>> {
+        let kept = self.own.as_ref().map(|own| own.with_file_name("cameras-official.csv"));
+        let fetched = official::fetch(resources).and_then(|file| Ok((official::read(&file)?, file)));
+        match (fetched, kept) {
+            (Ok((devices, file)), Some(kept)) => {
+                std::fs::write(kept, file)?;
+                Ok(devices)
+            }
+            (Ok((devices, _)), None) => Ok(devices),
+            (Err(error), Some(kept)) if kept.exists() => {
+                eprintln!("the official cameras are those of last time: {error}");
+                official::read(&std::fs::read(kept)?)
+            }
+            (Err(error), _) => Err(error),
+        }
+    }
+
+    fn refresh(&self, overpass: &str, country: &str, router: &str, resources: Option<&str>) -> anyhow::Result<()> {
         let Some(own) = &self.own else { return Ok(()) };
         let before = self.now().clone();
-        let (after, failed) = refresh::latest(overpass, country, router, &before)?;
+        let (mut after, failed) = refresh::latest(overpass, country, router, &before)?;
+        // Without it the others are still newer than what is here.
+        match resources.map(|r| self.official(r)) {
+            Some(Ok(devices)) => {
+                let (added, doubtful) = official::check(&mut after, &devices);
+                println!("{} official cameras and sections: {added} were missing, {doubtful} of ours are not among them", devices.len());
+            }
+            Some(Err(error)) => eprintln!("cameras not checked against the official ones: {error}"),
+            None => {}
+        }
         // Beside the file and then over it, so that half of one is never read.
         let part = own.with_extension("json.part");
         std::fs::write(&part, serde_json::to_vec(&after)?)?;
@@ -118,7 +145,8 @@ pub fn keep_current(node: &Arc<Node>) {
             }
             let (asking, overpass, router) = (node.clone(), overpass.clone(), router.clone());
             let done = tokio::task::spawn_blocking(move || {
-                asking.cameras.refresh(&overpass, &asking.config().country, &router)
+                let config = asking.config();
+                asking.cameras.refresh(&overpass, &config.country, &router, config.cameras_official.as_deref())
             });
             if let Err(error) = done.await.map_err(anyhow::Error::from).flatten() {
                 eprintln!("no newer cameras, trying again in an hour: {error}");
