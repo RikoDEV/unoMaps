@@ -19,7 +19,7 @@ struct Args {
     /// Other nodes to share with, by HTTP address.
     #[arg(long = "peer")]
     peers: Vec<String>,
-    /// The importer's output.
+    /// The importer's output, read again whenever the file changes.
     #[arg(long, env = "UNOMAPS_CAMERAS")]
     cameras: Option<PathBuf>,
     /// Lorry limits, from `unomaps-importer --restrictions`.

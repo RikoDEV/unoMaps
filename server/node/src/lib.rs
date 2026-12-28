@@ -114,7 +114,9 @@ pub struct Node {
     keys: RwLock<BTreeMap<(String, u32), IssuerKeys>>,
     /// Each issuer's keys for trust stamps.
     stamps: RwLock<BTreeMap<String, Vec<StampKey>>>,
-    cameras: Cameras,
+    cameras: RwLock<Cameras>,
+    /// When the camera file read last was written.
+    cameras_of: Mutex<Option<SystemTime>>,
     limits: limits::Limits,
     flights: flights::Flights,
     hidden: hidden::Hidden,
@@ -137,6 +139,8 @@ pub struct Node {
 
 impl Node {
     pub async fn start(config: Config) -> anyhow::Result<Arc<Node>> {
+        // Taken before reading, so that a file replaced meanwhile is read again.
+        let cameras_of = config.cameras.as_deref().and_then(written);
         let cameras = match &config.cameras {
             Some(file) => serde_json::from_slice(&std::fs::read(file)?)?,
             None => Cameras::default(),
@@ -173,7 +177,8 @@ impl Node {
             store: Mutex::new(store),
             keys: RwLock::default(),
             stamps: RwLock::default(),
-            cameras,
+            cameras: RwLock::new(cameras),
+            cameras_of: Mutex::new(cameras_of),
             limits,
             flights,
             hidden,
@@ -203,6 +208,7 @@ impl Node {
                 running.catch_up().await;
                 running.tend_traffic();
                 running.tend_incidents().await;
+                running.tend_cameras();
                 running.store.lock().unwrap().forget_before(today().saturating_sub(1));
                 running.store.lock().unwrap().forget_errors(now());
                 tokio::time::sleep(every).await;
@@ -548,6 +554,23 @@ impl Node {
         }
     }
 
+    /// Reads the cameras again when the importer has written newer ones.
+    fn tend_cameras(&self) {
+        let Some(file) = &self.config.cameras else { return };
+        let Some(now) = written(file) else { return };
+        if self.cameras_of.lock().unwrap().replace(now) == Some(now) {
+            return;
+        }
+        let read = std::fs::read(file).map_err(anyhow::Error::from);
+        match read.and_then(|bytes| Ok(serde_json::from_slice::<Cameras>(&bytes)?)) {
+            Ok(cameras) => {
+                println!("read {} cameras and {} sections", cameras.cameras.len(), cameras.sections.len());
+                *self.cameras.write().unwrap() = cameras;
+            }
+            Err(error) => eprintln!("could not read the new cameras, keeping the old: {error}"),
+        }
+    }
+
     pub(crate) fn config(&self) -> &Config {
         &self.config
     }
@@ -555,8 +578,9 @@ impl Node {
     pub fn area(&self, cells: &HashSet<&str>) -> Area {
         let markers = self.store.lock().unwrap().markers(now(), &self.genuine());
         let inside = |lat: f64, lon: f64| cells.contains(cell_of(lat, lon).as_str());
+        let known = self.cameras.read().unwrap();
         let mut cameras: Vec<Camera> =
-            self.cameras.cameras.iter().filter(|c| inside(c.lat, c.lon)).cloned().collect();
+            known.cameras.iter().filter(|c| inside(c.lat, c.lon)).cloned().collect();
         // A report of a camera where the map has one confirms it, and is not a second marker.
         let markers: Vec<Marker> = markers
             .into_iter()
@@ -583,8 +607,7 @@ impl Node {
             drivers: self.presence.count(cells.iter().copied(), now()),
             markers: markers.into_iter().filter(|m| !hidden.contains(&m.id)).collect(),
             cameras,
-            sections: self
-                .cameras
+            sections: known
                 .sections
                 .iter()
                 .filter(|s| s.shape.iter().any(|p| inside(p[0], p[1])))
@@ -595,8 +618,12 @@ impl Node {
 
     /// Cameras whose direction the map does not give: they warn both ways until someone looks.
     fn cameras_to_review(&self) -> Vec<Camera> {
-        self.cameras.cameras.iter().filter(|c| c.bearing.is_none()).cloned().collect()
+        self.cameras.read().unwrap().cameras.iter().filter(|c| c.bearing.is_none()).cloned().collect()
     }
+}
+
+fn written(file: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(file).and_then(|m| m.modified()).ok()
 }
 
 /// The node's key for gossip, kept in `file`.
