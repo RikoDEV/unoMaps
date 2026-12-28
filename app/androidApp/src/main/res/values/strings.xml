@@ -496,6 +496,8 @@
     <string name="about_licence">Licence</string>
     <string name="show_on_map">Show on the map</string>
     <string name="say_weight">Read out weight limits</string>
+    <string name="close_beep">Second beep when close</string>
+    <string name="close_beep_note">About 200 m before cameras and police</string>
     <string name="add_stop">Add stop</string>
     <string name="remove_stop">Remove stop %1$s</string>
     <string name="speak_search">Search by voice</string>

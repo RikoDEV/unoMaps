@@ -503,6 +503,8 @@
     <string name="about_licence">Licencja</string>
     <string name="show_on_map">Pokaż na mapie</string>
     <string name="say_weight">Czytaj ograniczenia masy</string>
+    <string name="close_beep">Drugi sygnał z bliska</string>
+    <string name="close_beep_note">Około 200 m przed fotoradarem i policją</string>
     <string name="add_stop">Dodaj przystanek</string>
     <string name="remove_stop">Usuń przystanek %1$s</string>
     <string name="speak_search">Szukaj głosem</string>

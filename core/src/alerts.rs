@@ -170,6 +170,8 @@ pub struct Outcome {
     pub coming: Option<Warning>,
     /// Sound this now: it is new, or has just become certain enough to say.
     pub announce: Option<Warning>,
+    /// A camera or police already told of is now close: a second, wordless sound, once.
+    pub close: Option<Warning>,
     /// Just gone past: was it there?
     pub passed: Option<Spot>,
     pub section: Option<SectionView>,
@@ -182,6 +184,8 @@ pub struct Outcome {
 const UNCERTAIN_METRES: f64 = 25.0;
 /// A thing this near one already spoken of, of the same kind, is the same thing under a new id.
 const SAME_METRES: f64 = 300.0;
+/// The second sound is left out when the first came less than this before it.
+const CLOSE_AFTER_MS: u64 = 5_000;
 
 /// Where a point falls on a line: how far along it, how far off it, and which way the line runs there.
 #[derive(Clone, Copy, Debug)]
@@ -398,6 +402,11 @@ fn near(speed: Option<u32>) -> f64 {
     (f64::from(speed.unwrap_or(0)) / 3.6 * 20.0).max(500.0)
 }
 
+/// How near a camera or police sound a second time: this far, or this many seconds away at speed.
+fn close(speed: Option<u32>) -> f64 {
+    (f64::from(speed.unwrap_or(0)) / 3.6 * 6.0).max(200.0)
+}
+
 /// Kilometres ahead, not seconds: the driver wants to know early, and to watch the distance count down.
 fn warn_distance(reach: Reach) -> f64 {
     match reach {
@@ -489,6 +498,15 @@ pub(crate) enum Way {
     Unanswered,
 }
 
+/// What has been sounded, by its sort and place, so that a merge changing an id does not repeat it.
+struct Spoken {
+    sort: String,
+    at: Geo,
+    time_ms: u64,
+    /// The second sound has been made, or came too soon after the first to be worth making.
+    closed: bool,
+}
+
 #[derive(Default)]
 struct State {
     settings: AlertSettings,
@@ -497,8 +515,7 @@ struct State {
     checked: HashMap<String, Verdict>,
     /// Asked and not yet answered: id, when and from where.
     pending: Option<(String, u64, Geo)>,
-    /// What has been sounded: its sort and place, so that a merge changing an id does not repeat it.
-    spoken: Vec<(String, Geo)>,
+    spoken: Vec<Spoken>,
     /// Chimed while the position was vague, still to be said.
     chimed: HashSet<String>,
     muted: HashSet<String>,
@@ -623,14 +640,22 @@ impl State {
             // A stopped car beside a pothole already announced is news; a police report that changed subtype is not.
             let category = category_of(warning.spot.kind.clone());
             let sort = if matches!(category, Category::Hazard | Category::Truck) { warning.spot.kind.clone() } else { format!("{category:?}") };
-            let spoken = self.spoken.iter().any(|(s, at)| *s == sort && distance(*at, warning.spot.at) <= SAME_METRES);
-            if !spoken {
+            let spoken = self.spoken.iter_mut().find(|s| s.sort == sort && distance(s.at, warning.spot.at) <= SAME_METRES);
+            if let Some(spoken) = spoken {
+                let twice = matches!(category, Category::Camera | Category::Police) && !warning.other_side && !warning.uncertain;
+                if twice && !spoken.closed && warning.distance <= close(fix.speed) {
+                    spoken.closed = true;
+                    if fix.time_ms.saturating_sub(spoken.time_ms) >= CLOSE_AFTER_MS {
+                        out.close = Some(warning.clone());
+                    }
+                }
+            } else {
                 if warning.uncertain {
                     if self.chimed.insert(warning.spot.id.clone()) {
                         out.announce = Some(warning.clone());
                     }
                 } else {
-                    self.spoken.push((sort, warning.spot.at));
+                    self.spoken.push(Spoken { sort, at: warning.spot.at, time_ms: fix.time_ms, closed: false });
                     out.announce = Some(warning.clone());
                 }
             }
@@ -897,6 +922,27 @@ mod tests {
         // The same police under a new id, after a merge, is not spoken of again.
         alerts.set_area(vec![spot("b", "police", at(320.0, 0.0), None)], Vec::new());
         assert!(go(100.0, 30).announce.is_none());
+    }
+
+    #[test]
+    fn cameras_and_police_sound_once_more_when_close() {
+        // Which of the given distances from the thing, five seconds or so apart, make the second sound.
+        let closes = |kind: &str, facing: Option<f64>, speed, every: u64, away: &[f64]| -> Vec<f64> {
+            let alerts = engine(vec![spot("a", kind, at(900.0, 0.0), facing)]);
+            let go = |i: usize, metres: f64| {
+                alerts.on_fix(Fix { speed: Some(speed), ..fix(at(900.0 - metres, 0.0), i as u64 * every, Some(route())) })
+            };
+            away.iter().enumerate().filter(|(i, m)| go(*i, **m).close.is_some()).map(|(_, m)| *m).collect()
+        };
+        let drive = [480.0, 300.0, 210.0, 190.0, 100.0, 20.0];
+        assert_eq!(closes("camera", None, 50, 6, &drive), [190.0]);
+        assert_eq!(closes("police", None, 50, 6, &drive), [190.0]);
+        // Six seconds at 130 km/h are 217 metres.
+        assert_eq!(closes("camera", None, 130, 6, &drive), [210.0]);
+        assert!(closes("pothole", None, 50, 6, &drive).is_empty());
+        assert!(closes("police", Some(180.0), 50, 6, &drive).is_empty());
+        // First told of when already close: once is enough, also later on.
+        assert!(closes("camera", None, 50, 1, &[220.0, 190.0, 150.0, 120.0, 100.0, 80.0, 60.0, 40.0]).is_empty());
     }
 
     #[test]

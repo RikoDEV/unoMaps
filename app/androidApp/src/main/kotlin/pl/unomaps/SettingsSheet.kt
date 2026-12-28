@@ -237,6 +237,11 @@ fun SoundPage(navigator: Navigator) {
             SwitchRow(it, R.string.chime_only, warnings.chimeOnly, R.drawable.ic_s_chime) { on -> navigator.change(warnings.copy(chimeOnly = on)) }
         }
         row {
+            SwitchRow(it, R.string.close_beep, warnings.closeBeep, R.drawable.ic_s_repeat, R.string.close_beep_note) { on ->
+                navigator.change(warnings.copy(closeBeep = on))
+            }
+        }
+        row {
             SwitchRow(it, R.string.say_weight, warnings.sayWeight, R.drawable.ic_g_weight) { on -> navigator.change(warnings.copy(sayWeight = on)) }
         }
         row {

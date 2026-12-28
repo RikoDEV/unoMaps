@@ -42,6 +42,8 @@ data class WarningSettings(
     val quietMusic: Boolean = true,
     /** At 100 the music is paused instead. */
     val musicCut: Int = 70,
+    /** Chime once more when a camera or police already told of is close. */
+    val closeBeep: Boolean = true,
 ) {
     fun sound(category: Category, kind: String? = null): Sound {
         val chosen = sounds[category] ?: Sound.Voice
@@ -56,7 +58,7 @@ data class WarningSettings(
         .put("reach", reach.name).put("next", showNext)
         .put("sounds", JSONObject(sounds.entries.associate { it.key.name to it.value.name }))
         .put("chimeOnly", chimeOnly).put("sayWeight", sayWeight).put("tellPassed", tellPassed).put("swipe", swipe).put("volume", volume).put("output", output.name)
-        .put("droneScan", droneScan).put("quietMusic", quietMusic).put("musicCut", musicCut)
+        .put("droneScan", droneScan).put("quietMusic", quietMusic).put("musicCut", musicCut).put("closeBeep", closeBeep)
         .toString()
 
     companion object {
@@ -82,6 +84,7 @@ data class WarningSettings(
                 tellPassed = o.optBoolean("tellPassed"),
                 quietMusic = o.optBoolean("quietMusic", true),
                 musicCut = o.optInt("musicCut", 70).coerceIn(0, 100),
+                closeBeep = o.optBoolean("closeBeep", true),
             )
         }
     }
