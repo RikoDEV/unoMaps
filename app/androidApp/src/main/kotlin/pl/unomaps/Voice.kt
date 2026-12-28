@@ -6,12 +6,13 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioTrack
 import android.media.audiofx.LoudnessEnhancer
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
@@ -27,6 +28,10 @@ private const val MUSIC_WAS = "musicWas"
 private const val MUSIC_SET = "musicSet"
 /** As much as a voice can be raised before it is mostly distortion. */
 private const val MOST_BOOST = 3_000
+/** How long Bluetooth takes to wake, how long at most to make a call's link, and how far behind the phone it plays. */
+private const val WAKE_MS = 500L
+private const val LINK_MS = 3_000L
+private const val BEHIND_MS = 350L
 
 /** Most urgent first. */
 enum class Priority { Danger, Turn, Warning, Info }
@@ -58,9 +63,18 @@ class Voice(private val app: Application) : SpokenInstructionObserver {
     private var speaking: Saying? = null
     private var order = 0L
     private var focus: AudioFocusRequest? = null
-    /** The chime being sounded, and what is made louder for it. */
-    private var tone: ToneGenerator? = null
-    private var toneLouder: LoudnessEnhancer? = null
+    /** The chime being sounded. */
+    private var tone: AudioTrack? = null
+
+    /**
+     * Silence, played from before the first sound until after the last. Bluetooth sleeps while nothing plays, and what
+     * comes while it wakes is lost; and Android keeps a call's link only for an app that is playing something.
+     */
+    private var carrier: AudioTrack? = null
+    /** When the way to the ear can be used, by `uptimeMillis`; 0 while a call's link is still being made. */
+    private var openAt = 0L
+    /** When waiting for that link is given up. */
+    private var giveUpAt = 0L
 
     /** Music has been made to give way, and has not had its place back yet. */
     private var held = false
@@ -147,8 +161,6 @@ class Voice(private val app: Application) : SpokenInstructionObserver {
     }
 
     private fun endTone() {
-        toneLouder?.release()
-        toneLouder = null
         tone?.release()
         tone = null
     }
@@ -162,28 +174,24 @@ class Voice(private val app: Application) : SpokenInstructionObserver {
     }
 
     private fun sound(chime: Saying) {
-        val length = if (chime.severe) 1_200 else 400
-        val stream = if (output == Output.Media) AudioManager.STREAM_MUSIC else AudioManager.STREAM_VOICE_CALL
-        val generator = try {
-            ToneGenerator(stream, (if (chime.severe) 100 else 80) * settings.volume / 100)
+        tone = try {
+            play(chimeSamples(chime.severe), attributes(), session, settings.volume / 100f)
         } catch (failed: RuntimeException) {
             Log.w("unoMaps", "no chime", failed)
-            speaking = null
-            next()
-            return
+            null
         }
-        tone = generator
-        toneLouder = amplify(generator.audioSessionId)
-        generator.startTone(
-            if (chime.severe) ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD else ToneGenerator.TONE_PROP_BEEP2, length,
-        )
         // A breath after it, before the words.
         main.postDelayed({
             if (speaking !== chime) return@postDelayed
-            speaking = null
             endTone()
-            next()
-        }, length + 200L)
+            done()
+        }, chimeLength(chime.severe) + 200L)
+    }
+
+    /** What was heard is over; the last of it may still be on its way through the air. */
+    private fun done() {
+        speaking = null
+        if (queue.isNotEmpty() || carrier == null) next() else main.postDelayed(::next, BEHIND_MS)
     }
 
     fun start() {
@@ -242,11 +250,50 @@ class Voice(private val app: Application) : SpokenInstructionObserver {
         .build()
 
     /** Sends call-type audio to the speaker or to the car's hands-free link, where Android lets an app choose. */
-    private fun route() {
-        if (Build.VERSION.SDK_INT < 31 || output == Output.Media) return
-        val wanted = if (output == Output.Speaker) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-        else AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-        audio.availableCommunicationDevices.firstOrNull { it.type == wanted }?.let(audio::setCommunicationDevice)
+    private fun route(): Boolean {
+        if (Build.VERSION.SDK_INT < 31 || output == Output.Media) return false
+        return audio.availableCommunicationDevices.firstOrNull { it.type == wanted }?.let(audio::setCommunicationDevice) == true
+    }
+
+    private val wanted get() = if (output == Output.Speaker) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+
+    private fun bluetooth() = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+            it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+    }
+
+    /** Opens the way to the ear, unless it is open since the sound before this one. */
+    private fun open() {
+        if (carrier != null) return
+        val now = SystemClock.uptimeMillis()
+        openAt = now
+        val media = output == Output.Media
+        // Music playing on keeps Bluetooth awake; music just paused does not.
+        if (media && (!bluetooth() || focus == null && audio.isMusicActive)) return
+        carrier = try {
+            play(nothing(), attributes(), session, loop = true)
+        } catch (failed: RuntimeException) {
+            Log.w("unoMaps", "nothing to keep the sound open with", failed)
+            null
+        }
+        if (media) {
+            openAt = now + WAKE_MS
+        } else if (route()) {
+            openAt = 0
+            giveUpAt = now + LINK_MS
+        }
+    }
+
+    /** Sounds it once it can be heard, unless something more urgent has taken over by then. */
+    private fun whenOpen(saying: Saying) {
+        if (speaking !== saying) return
+        val now = SystemClock.uptimeMillis()
+        if (openAt == 0L && Build.VERSION.SDK_INT >= 31) {
+            // Android names the device only once the link is up. A moment more, for the headset to switch over.
+            if (audio.communicationDevice?.type == wanted) openAt = now + if (output == Output.Call) 300 else 0
+            else if (now >= giveUpAt) openAt = now
+        }
+        if (openAt == 0L || now < openAt) main.postDelayed({ whenOpen(saying) }, 50) else begin(saying)
     }
 
     private fun next() {
@@ -263,7 +310,12 @@ class Voice(private val app: Application) : SpokenInstructionObserver {
         queue.remove(saying)
         speaking = saying
         hold()
-        route()
+        open()
+        whenOpen(saying)
+    }
+
+    private fun begin(saying: Saying) {
+        if (enhancer == null) enhancer = amplify(session)
         if (saying.text == null) {
             heard(if (saying.severe) "chime, severe" else "chime")
             sound(saying)
@@ -272,7 +324,6 @@ class Voice(private val app: Application) : SpokenInstructionObserver {
         tts?.setAudioAttributes(attributes())
         heard("${saying.priority}: ${saying.text}")
         val volume = settings.volume / 100f * if (saying.quiet) 0.6f else 1f
-        if (enhancer == null) enhancer = amplify(session)
         val options = Bundle().apply {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume)
             // The engine plays it, in a session of ours, so that it can be made louder.
@@ -292,8 +343,7 @@ class Voice(private val app: Application) : SpokenInstructionObserver {
     private fun finished(id: String) {
         main.post {
             if (speaking?.order.toString() != id) return@post
-            speaking = null
-            next()
+            done()
         }
     }
 
@@ -374,6 +424,8 @@ class Voice(private val app: Application) : SpokenInstructionObserver {
         boost = 0
         enhancer?.release()
         enhancer = null
+        carrier?.release()
+        carrier = null
         restore()
         focus?.let(audio::abandonAudioFocusRequest)
         focus = null
