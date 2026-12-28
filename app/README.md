@@ -8,6 +8,8 @@ Works, checked on an Android 14 emulator (not yet on a real phone):
 - Position on the map, follow until you move the map
 - A search page over the map: past searches, saved places with Home and Work, completions, places with how far they
   are, and choosing a spot on the map instead; long press drops a pin and names it
+- A microphone in the empty search field, on the map and in driving mode: the phone's own speech app listens (no microphone
+  permission), and what it heard is searched for at once. Without such an app there is no button
 - A kind of place can be searched for in English or Polish ("sushi", "apteka", "sushi Skierniewice"), from OpenStreetMap's
   tags; when the Overpass server does not answer, what is left is the downloaded lists or the search server, which
   knows no cuisines
@@ -58,7 +60,9 @@ Works, checked on an emulator only:
   (or white-on-black) panels; speech goes to a connected headset as in a call, so an intercom lets it through (Android 12
   and newer; not tried with an intercom); "still there?" is never asked
 - Route to any place, up to three to choose from, each with its time on the map and in a list, also during the drive;
-  avoid toll roads or motorways (a strong preference, not a ban). Arrival times know only the traffic drivers share
+  avoid toll roads, motorways or ferries (a strong preference, not a ban) and unpaved roads (a ban, but for where the
+  drive starts and ends; with no other way through they are used and the driver is told). Arrival times know only the
+  traffic drivers share
 - Driving screen: turn banner with lanes, limit and speed in one pill at the top left, a car
   that glides between position fixes, a camera that follows it until you move the map, then a re-centre button
 - Turn-by-turn in Polish or English with spoken instructions, including which lanes to take
@@ -68,6 +72,8 @@ Works, checked on an emulator only:
   one or per kind of road), sound (chime, voice, none), vibration, repeats, the stronger warning at 50 km/h over,
   announcing limit changes, and vehicle (trailers and trucks get their lower limits)
 - Traffic lights along the route on the driving map
+- The next camera or report waits at the edge of the map, pointing the way, while the map following the car does not reach
+  it or a card covers it (phone and car screen)
 - Profile button in the search bar: drive now, theme, settings (a full screen), and a switch, on by default, that opens
   the app straight into driving mode
 - While that switch is on the map follows as driving does, the car turned the way it goes, and goes back to driving ten
@@ -97,14 +103,19 @@ Built but not tested at all (it needs real hardware):
 - Vibration and the warning sounds; nobody has heard the voice either
 
 Limits:
-- Where the map has no speed sign, a default is shown (with a grey ring) only for motorways, dense town streets and
-  residential zones. Elsewhere nothing: Polish villages often look like open road to the map, and a wrong 90 is worse
-  than no number. A library for legal defaults needs map tags the routing server does not pass on.
+- Where the map has no speed sign, a default is shown (with a grey ring) only for motorways, residential and service
+  streets, living streets, and other roads that are built-up enough, less so where they have a street name. Elsewhere
+  nothing: Polish villages often look like open road to the map, and a wrong 90 is worse than no number. Most unsigned
+  roads between villages are left without. The rule was measured against 9,000 roads whose limit the map says is the
+  built-up or the open-road one: 90 % of the 50s on main roads are right, 96 % or more on the others. A sparser road with a
+  street name also shows 50, right three or four times in five, but is never warned about, announced or scored. A library for
+  legal defaults needs map tags the routing server does not pass on.
 - Expressways are not told apart from other trunk roads, so their defaults are not guessed
 
 Driving mode (the Drive button on the map, or a tap on the car notification) follows the car with no route, shows this
 road's limit and gives the same speed warnings, also in the background and in picture-in-picture. It asks the routing
-server which road the car is on every 30 m or so, so without the server there is no limit and no warning.
+server which road the car is on: at the first position, then every 30 m or so, and every 8 m once off the line of the
+road it knew. Without the server or a downloaded area there is no limit and no warning.
 
 Not yet:
 - A 3D car
@@ -128,10 +139,9 @@ Checked on an emulator against local servers and a command-line "second phone", 
 - Tokens fetched through attestation (the issuer's lenient mode, for emulators) and a relay
 - Reporting from the app: six large buttons, then the variants; police, crash and traffic send the usual one after
   five seconds
-- Warning cards with distance, "not on my road", the one after next; police on the other side
+- Warning cards with distance, the one after next; police on the other side
 - From the chosen 1, 2 or 3 km the next thing is only in the speedometer, silent; card and voice come at 500 m (20 s
-  away at speed). Thumbs on the card: both on a driver's report, only up on a map camera, none on a red light camera
-  (nothing from the map can be voted gone)
+  away at speed). The card only warns, and is swiped away; what a driver knows of the thing is asked once it is passed
 - Trust stamps: a report of yours that others confirm earns one, asked for 5 to 20 minutes later while the app is in
   use; your next report spends it and is believed at once. Nothing in the app shows how many are held
 - Thanks: when others like what you reported or liked, a card says how many drivers it helped, once no warning is
@@ -159,7 +169,8 @@ Limits:
 - "Wrong limit" (also one tap on the limit sign) and "missing road" are only reported (a node keeps them in `review.jsonl`); nothing corrects the map
 - Police within 20 m of the line, or across on the left under the same name, are warned of: a road alongside that close
   or that alike is not told apart
-- The floating button offers four kinds of report, without subtypes or "other side"
+- The floating button offers four kinds of report, without subtypes or "other side". Dragged to the cross at the bottom it
+  is gone until the app is left again
 - Sections have no tolerance of their own beyond the one for cameras, and a limit that changes inside one is not known
 - Where the road splits just before a reported thing, only a chime until it is clear which way the car takes
 - No Play Integrity check
@@ -258,8 +269,17 @@ Not checked on a device abroad.
 
 ## Android Auto
 The car draws the same map, speedometer and warning cards as the phone; turn banner, search, places, route choice and
-reporting are the car library's templates. Nothing drawn on the car's map can be tapped, so the thumbs and "Not my road"
-are in the car's button row.
+reporting are the car library's templates. "Still there?" is asked after passing, as on the phone: by the car's own alert,
+or in cars without those (Car API below 5) by a panel beside the map. The car hides its button row while the screen is
+left alone, so nothing that has to be answered may be put there.
+
+A tap on the map picks a place to go to, or says what a mark is; the car passes on only where it was (Car API 5).
+On the way places cannot be picked. Cars with a map behind the wheel (Car API 6) get a session of their own for it,
+`CarCluster.kt`, which may draw nothing but the map.
+
+Asked aloud (`CarVoice.kt`): where to go, a stop on the way, a place to look for, reports, sound, traffic, tolls and
+motorways before setting off, the time and distance left, the next turn, ending the route. Anything else is answered with
+"cannot do that", as Google asks. The phone takes the same requests except reports, which any app could send it.
 
 Try it on the Android Automotive emulator (an `automotive` system image), which shows the same screens:
 
@@ -267,10 +287,12 @@ Try it on the Android Automotive emulator (an `automotive` system image), which 
     adb install androidApp/build/outputs/apk/automotive/androidApp-automotive.apk
 
 Checked there: the map by day and night, permission request, search, places, report grid, route choice, a simulated
-drive with turn guidance, a camera warning, the thumbs, and a "navigate to" request.
+drive with turn guidance and the turn after next, a warning and hiding it, "still there?" both ways, a new route on the way,
+taps on places and marks, the map on the instrument cluster, and the spoken requests, sent with `adb` as the assistant would.
 
-Not checked: the desktop head unit, a phone with Android Auto, a real car, the instrument cluster, the "still there?"
-car alert, lane pictures and roundabout numbers in the car's banner, nearby results, rotary control. A release build
+Not checked: the desktop head unit, a phone with Android Auto, a real car, the assistant itself, a car with an old
+Car API (its panel was forced on a new one), lane pictures and roundabout numbers in the car's banner, nearby results,
+rotary control. A release build
 accepts only the hosts on the car library's sample list; Play review has not been tried.
 
 Without a destination the next camera is not always known from far off: of 39 Warsaw approaches at a 2 km setting, 69%

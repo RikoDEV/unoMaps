@@ -7,6 +7,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
 import android.os.Build
+import android.os.SystemClock
 import com.stadiamaps.ferrostar.core.location.AndroidLocationProvider
 import com.stadiamaps.ferrostar.core.location.NavigationLocationProviding
 import java.util.concurrent.Executor
@@ -32,6 +33,14 @@ fun LocationManager.precisely(every: Long, on: Executor, listener: LocationListe
     } else {
         requestLocationUpdates(LocationManager.GPS_PROVIDER, every, 0f, on, listener)
     }
+}
+
+/** Where the phone was at most `within` milliseconds ago, if anything has asked for its position since. */
+@SuppressLint("MissingPermission")
+fun LocationManager.recent(within: Long): Location? {
+    val fused = Build.VERSION.SDK_INT >= 31 && hasProvider(LocationManager.FUSED_PROVIDER)
+    return getLastKnownLocation(if (fused) LocationManager.FUSED_PROVIDER else LocationManager.GPS_PROVIDER)
+        ?.takeIf { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < within * 1_000_000 }
 }
 
 /** The library's own source of positions, but for asking for precise ones along a route. */

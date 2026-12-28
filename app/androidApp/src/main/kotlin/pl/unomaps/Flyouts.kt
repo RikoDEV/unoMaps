@@ -458,7 +458,7 @@ private fun ThanksCard(thanks: Thanks, onShown: () -> Unit) {
 /** `speed` is the speed pill: above the cards, except in a section, whose card holds it. */
 @Composable
 fun DriveCards(
-    watcher: Watcher, modifier: Modifier = Modifier, touch: Boolean = true, onLook: ((Spot) -> Unit)? = null,
+    watcher: Watcher, modifier: Modifier = Modifier, onLook: ((Spot) -> Unit)? = null,
     speed: @Composable () -> Unit,
 ) {
     // On its side the screen has the road in the middle: keep the cards clear of the car.

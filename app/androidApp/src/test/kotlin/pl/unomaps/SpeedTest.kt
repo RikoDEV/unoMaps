@@ -26,6 +26,34 @@ class SpeedTest {
     }
 
     @Test
+    fun knowsTheLimitOfSideStreets() {
+        fun of(roadClass: String, density: Int, street: Boolean, use: String = "road") =
+            defaultLimit(Road(roadClass, density, use, street = street))
+        assertEquals(50, of("residential", 0, street = false))
+        assertEquals(50, of("service_other", 1, street = false, use = "service_road"))
+        assertNull(of("service_other", 1, street = false, use = "parking_aisle"))
+        assertEquals(50, of("tertiary", 4, street = true))
+        assertEquals(50, of("unclassified", 6, street = false))
+        // As likely open road as a village.
+        assertNull(of("unclassified", 1, street = false))
+        assertNull(of("tertiary", 3, street = true))
+        assertNull(of("primary", 5, street = true))
+        assertNull(of("primary", 7, street = false))
+    }
+
+    @Test
+    fun showsALikelyLimitWithoutWarningByIt() {
+        val village = Road("tertiary", 2, "road", street = true)
+        assertEquals(Limit(50, estimated = true, doubtful = true), limitFor(null, village, Vehicle.Car))
+        assertNull(limitFor(null, village, Vehicle.Car)!!.sure)
+        assertEquals(Limit(90, false), limitFor(90, village, Vehicle.Car))
+        assertEquals(50, limitFor(null, village.copy(density = 4), Vehicle.Car)!!.sure)
+        assertNull(limitFor(null, village.copy(street = false), Vehicle.Car))
+        assertNull(limitFor(null, Road("primary", 1, "road", street = true), Vehicle.Car))
+        assertNull(limitFor(null, Road("trunk", 3, "road", street = true), Vehicle.Car))
+    }
+
+    @Test
     fun holdsHeavyVehiclesBelowTheSign() {
         assertEquals(Limit(80, false), limitFor(140, motorway, Vehicle.Truck))
         assertEquals(Limit(70, false), limitFor(90, country, Vehicle.Trailer))

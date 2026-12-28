@@ -287,7 +287,7 @@ fun RouteCard(
             MaplibreMap(modifier = Modifier.fillMaxSize(), state = map, overlay = {})
             // Takes the touches, so that the page scrolls and not the map.
             Box(Modifier.fillMaxSize().pointerInput(Unit) {})
-            Credits(compass = false, corner = true, folded = true)
+            Credits(corner = true, folded = true)
         }
     }
 }

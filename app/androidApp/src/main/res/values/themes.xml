@@ -2,4 +2,9 @@
     <style name="App" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window</item>
     </style>
+    <!-- What the car paints its own buttons with, light and dark. White is read on both. -->
+    <style name="Car">
+        <item name="carColorPrimary">#FF00796B</item>
+        <item name="carColorPrimaryDark">#FF00695C</item>
+    </style>
 </resources>

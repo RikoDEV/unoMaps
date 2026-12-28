@@ -60,6 +60,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -244,6 +247,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
         navigator.watcher.community, navigator.showTraffic && !inPictureInPicture, { alongRoute },
     ) { listOfNotNull(navigator.here?.let { Point(it.lat, it.lon) }) }
     var following by remember { mutableStateOf(true) }
+    var cards by remember { mutableStateOf(Rect.Zero) }
     var sheetHeight by remember { mutableIntStateOf(0) }
     var mapHeight by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(0) }
@@ -348,7 +352,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                     bottom = sheet,
                 )
             },
-            overlay = { if (!inPictureInPicture) Credits(compass = false) },
+            overlay = { if (!inPictureInPicture) Credits() },
             // Only the places of the route while it is being put together: no others to mistake for its stops.
             // Nor in the small window, which has no room for them.
             places = !choosing && !inPictureInPicture,
@@ -383,6 +387,10 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
             SmallGuidance(navigator, trip, lanes)
             return@Box
         }
+        // The panel is at the right in landscape.
+        if (follow) ComingMark(
+            map, navigator.watcher, { shown.value }, cards, right = if (landscape) 420.dp else 0.dp, onLook = look,
+        )
 
         if (choosing) {
             RouteLabels(map, offered, navigator::seconds, picked = if (navigator.driving) driven else navigator.chosen) { i ->
@@ -441,7 +449,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                 }
                 if (navigator.state.isCalculatingNewRoute) Toast(stringResource(R.string.rerouting))
                 if (navigator.state.tripState is TripState.Complete) Toast(stringResource(R.string.arrived))
-                DriveCards(navigator.watcher, onLook = look) {
+                DriveCards(navigator.watcher, Modifier.onGloballyPositioned { cards = it.boundsInRoot() }, onLook = look) {
                     SpeedPill(
                         navigator.speed, navigator.limit, navigator.colour, navigator.watcher.far,
                         navigator.overtakingBanned, look, onWrongLimit = navigator.watcher::wrongLimit
@@ -504,7 +512,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                 }
                 Notice(navigator.watcher, Modifier.padding(bottom = 6.dp))
                 Box(Modifier.fillMaxWidth().padding(horizontal = 48.dp).padding(bottom = 4.dp), Alignment.Center) {
-                    trip?.remainingSteps?.firstOrNull()?.roadName?.takeIf { it.isNotBlank() }?.let { RoadName(it) }
+                    navigator.roadName?.takeIf { trip != null }?.let { RoadName(it) }
                 }
             }
             val several = !navigator.driving && !landscape && navigator.routes.size > 1
@@ -802,6 +810,8 @@ private fun ColumnScope.Preview(
                 listOf(
                     Triple(R.string.avoid_tolls, navigator.avoidTolls, navigator::toggleAvoidTolls),
                     Triple(R.string.avoid_motorways, navigator.avoidMotorways, navigator::toggleAvoidMotorways),
+                    Triple(R.string.avoid_ferries, navigator.avoidFerries, navigator::toggleAvoidFerries),
+                    Triple(R.string.avoid_unpaved, navigator.avoidUnpaved, navigator::toggleAvoidUnpaved),
                 ).forEach { (label, on, toggle) ->
                     DropdownMenuItem(
                         { Text(stringResource(label)) }, { options = false; toggle() },
@@ -833,6 +843,9 @@ private fun ColumnScope.Preview(
             val quickest = formatDuration(seconds) == formatDuration(fastest)
             val road = mainRoad(route.steps.map { it.roadName to it.distance })
             val arrival = Date(System.currentTimeMillis() + (seconds * 1000).toLong())
+            if (navigator.unpavedAnyway) {
+                Text(stringResource(R.string.unpaved_anyway), color = MaterialTheme.colorScheme.error)
+            }
             val note = stringResource(if (navigator.routedByPhone) R.string.route_without_traffic else R.string.no_live_traffic)
             RouteSummary(
                 formatDuration(seconds),

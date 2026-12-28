@@ -298,12 +298,14 @@ fun MapScreen(
 
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(ask) {
-        if (ask != Ask.Search && ask != Ask.Fuel) return@LaunchedEffect
+        if (ask == null || ask is Ask.Go) return@LaunchedEffect
         settings = false
         trips = false
         model.clear()
         if (ask == Ask.Search) {
             model.openSearch()
+        } else if (ask is Ask.Find) {
+            model.submit(ask.words, centre())
         } else {
             val near = withTimeoutOrNull(5_000) { snapshotFlow { location.lastLocation?.position }.filterNotNull().first() }
                 ?.toPoint()
@@ -395,7 +397,7 @@ fun MapScreen(
                 end = if (landscape) 420.dp else 0.dp,
                 bottom = if (hasSheet && !landscape) with(density) { sheetHeight.toDp() } else 24.dp,
             ),
-            overlay = { Credits(compass = !asDriving) },
+            overlay = { Credits() },
             interactions = MapInteractions {
                 callbacks {
                     longClick {
@@ -427,7 +429,10 @@ fun MapScreen(
             Modifier.widthIn(max = if (landscape) 400.dp else Dp.Unspecified).statusBarsPadding().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SearchBar(model.query, if (adding) R.string.search_stop else R.string.search_hint, model::openSearch) {
+            SearchBar(
+                model.query, if (adding) R.string.search_stop else R.string.search_hint, model::openSearch,
+                onWords = { model.submit(it, centre()) },
+            ) {
                 if (listing) {
                     IconButton(onClick = { model.clear() }, shapes = IconButtonDefaults.shapes()) {
                         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.clear))
@@ -469,6 +474,8 @@ fun MapScreen(
                     )
                 }
             }
+            // Under whatever the search has above it, so never over the chips.
+            if (!asDriving) Compass(map, Modifier.align(Alignment.End))
         }
 
         val selected = model.selected

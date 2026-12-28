@@ -1,0 +1,6 @@
+<!-- A needle in two colours of its own, the red end to the north; both stand out on a light and a dark button. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#E53935" android:pathData="M12,2l4,10h-8z" />
+    <path android:fillColor="#8A9099" android:pathData="M12,22l-4,-10h8z" />
+</vector>

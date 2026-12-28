@@ -83,4 +83,11 @@ class SearchTest {
         val listed = parseListed("A\tamenity=restaurant\t\t\t\t52\t21\t\t\t\t\tcuisine=sushi\u001ftakeaway=yes")!!
         assertEquals(mapOf("cuisine" to "sushi", "takeaway" to "yes"), listed.place().extras)
     }
+
+    @Test
+    fun wordsHeard() {
+        assertEquals("Dworzec Centralny", heardWords(listOf(" ", null, " Dworzec Centralny ")))
+        assertEquals(null, heardWords(emptyList()))
+        assertEquals(null, heardWords(null))
+    }
 }

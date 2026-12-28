@@ -1,10 +1,19 @@
 package pl.unomaps
 
 import android.app.Presentation
+import android.content.pm.PackageManager
+import android.graphics.Insets
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.os.Build
+import android.os.SystemClock
 import android.util.Log
+import android.view.Display
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.WindowInsets
+import android.view.WindowManager
 import androidx.car.app.CarContext
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
@@ -12,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,8 +32,12 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Rect as ScreenRect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
@@ -39,8 +53,11 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlin.math.log2
+import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.interaction.ClickResult
+import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
@@ -50,6 +67,7 @@ import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Position
 import uniffi.ferrostar.TripState
 import uniffi.unomaps_core.Geo
+import uniffi.unomaps_core.Spot
 import uniffi.unomaps_core.cellsAlong
 
 /** What the car's controls ask of its map. */
@@ -64,6 +82,8 @@ class CarView {
     var width by mutableIntStateOf(0)
     var height by mutableIntStateOf(0)
     internal var map: MapState? = null
+    /** What tapping a place on the map does. */
+    var pick: ((Place) -> Unit)? = null
 
     fun recentre() {
         following = true
@@ -97,7 +117,11 @@ private class Owner : LifecycleOwner, SavedStateRegistryOwner {
  * Draws the map on the car's screen: a display of our own backed by the surface the car gives, showing the same map
  * layers as the phone. Only the map and what concerns the drive go there; turns and buttons are the car's to draw.
  */
-class CarMap(private val car: CarContext, private val navigator: Navigator, val view: CarView) : SurfaceCallback {
+class CarMap(
+    private val car: CarContext, private val navigator: Navigator, val view: CarView,
+    /** The map alone, without cards: for the cluster, where nothing else may be drawn. */
+    private val bare: Boolean = false,
+) : SurfaceCallback {
     private var display: VirtualDisplay? = null
     private var window: Presentation? = null
     private var owner: Owner? = null
@@ -119,11 +143,11 @@ class CarMap(private val car: CarContext, private val navigator: Navigator, val 
             it.setViewTreeLifecycleOwner(its)
             it.setViewTreeSavedStateRegistryOwner(its)
         }
-        content.setContent { AppTheme(view.night) { CarMapContent(navigator, view) } }
+        content.setContent { AppTheme(view.night) { CarMapContent(navigator, view, bare) } }
         presentation.setContentView(content)
         try {
             presentation.show()
-        } catch (refused: android.view.WindowManager.InvalidDisplayException) {
+        } catch (refused: WindowManager.InvalidDisplayException) {
             Log.w("unoMaps", "the car's screen went before the map was on it", refused)
             return
         }
@@ -156,6 +180,33 @@ class CarMap(private val car: CarContext, private val navigator: Navigator, val 
         if (scaleFactor > 0) view.zoomBy(log2(scaleFactor.toDouble())) else view.zoomBy(1.0)
     }
 
+    /**
+     * A car with Android built in draws the map under its own bars too, but counts a tap from where they end. A phone's
+     * map has the whole of the car's surface, and its taps need nothing added.
+     */
+    private fun bars(): Insets {
+        val builtIn = car.packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
+        if (!builtIn || Build.VERSION.SDK_INT < 30) return Insets.NONE
+        val main = car.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        return car.applicationContext.createDisplayContext(main)
+            .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION, null)
+            .getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
+            .getInsets(WindowInsets.Type.systemBars())
+    }
+
+    /** The car keeps touches to itself and passes on where a tap was, so what is drawn there is given one of our making. */
+    override fun onClick(x: Float, y: Float) {
+        val under = window?.window?.decorView ?: return
+        val bars = bars()
+        val now = SystemClock.uptimeMillis()
+        for ((action, at) in listOf(MotionEvent.ACTION_DOWN to now - 50, MotionEvent.ACTION_UP to now)) {
+            val event = MotionEvent.obtain(now - 50, at, action, x + bars.left, y + bars.top, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            under.dispatchTouchEvent(event)
+            event.recycle()
+        }
+    }
+
     fun release() {
         owner?.end()
         owner = null
@@ -169,7 +220,7 @@ class CarMap(private val car: CarContext, private val navigator: Navigator, val 
 }
 
 @Composable
-private fun CarMapContent(navigator: Navigator, view: CarView) {
+private fun CarMapContent(navigator: Navigator, view: CarView, bare: Boolean) {
     val density = LocalDensity.current
     val style = rememberStyle(view.night, navigator.look, navigator.buildings, marked = true)
     val destination = navigator.destination
@@ -190,7 +241,8 @@ private fun CarMapContent(navigator: Navigator, view: CarView) {
         baseStyle = BaseStyle.Json(style),
         initialCameraPosition = CameraPosition(center = Position(longitude = 21.0122, latitude = 52.2297), zoom = 12.0),
     ) {
-        BasePlaces(style, view.night)
+        // On the way a stray tap must not take the driver to another place.
+        BasePlaces(style, view.night, onPick = view.pick.takeIf { destination == null })
         if (!choosing && !view.following) CarLayer({ pose.value }, false)
         if (destination != null) {
             RouteContent(
@@ -234,6 +286,13 @@ private fun CarMapContent(navigator: Navigator, view: CarView) {
         )
     }
 
+    var cards by remember { mutableStateOf(ScreenRect.Zero) }
+    var facts by remember { mutableStateOf(emptyList<RoadFact>()) }
+    val scope = rememberCoroutineScope()
+    val look: (Spot) -> Unit = {
+        view.following = false
+        scope.launch { map.lookAt(it) }
+    }
     var height by remember { mutableIntStateOf(0) }
     val me = trip?.snappedUserLocation
     val here = navigator.here
@@ -251,21 +310,42 @@ private fun CarMapContent(navigator: Navigator, view: CarView) {
     ) { if (navigator.driving) line.map { Point(it.lat, it.lng) } else emptyList() }
 
     Box(Modifier.fillMaxSize().onSizeChanged { height = it.height }) {
-        MaplibreMap(modifier = Modifier.fillMaxSize(), state = map, overlay = {})
+        MaplibreMap(
+            modifier = Modifier.fillMaxSize(), state = map, overlay = {},
+            interactions = MapInteractions {
+                callbacks {
+                    click {
+                        onUnhandled { event ->
+                            facts = map.tapped(event)
+                                ?.let { (at, reach) -> factsAt(at, reach, navigator.watcher.area, traffic) }.orEmpty()
+                            ClickResult.Pass
+                        }
+                    }
+                }
+            },
+        )
         if (!choosing && view.following) CarMarker(map, { shown.value }, false)
-        Box(
+        if (!bare && !choosing && view.following) {
+            ComingMark(map, navigator.watcher, { shown.value }, cards, right = insets.right, onLook = look)
+        }
+        if (!bare) Box(
                 Modifier.fillMaxSize().padding(
                     start = insets.left, top = insets.top, end = insets.right, bottom = insets.bottom,
                 ),
             ) {
-                // No buttons on these cards: nothing drawn here can be touched.
                 if (!choosing) {
                     DriveCards(
-                        navigator.watcher, Modifier.align(Alignment.TopStart).padding(8.dp).width(300.dp), touch = false,
+                        navigator.watcher, Modifier.align(Alignment.TopStart).padding(8.dp).width(300.dp)
+                            .onGloballyPositioned { cards = it.boundsInRoot() },
+                        onLook = look,
                     ) { SpeedPill(navigator.speed, navigator.limit, navigator.colour, navigator.watcher.far, navigator.overtakingBanned) }
                 }
                 if (!choosing) Notice(navigator.watcher, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp))
-                // Nothing here can be tapped, so whose map this is stands in words, as its licences ask.
+                RoadFacts(
+                    facts, { facts = emptyList() },
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp).widthIn(max = 360.dp),
+                )
+                // A car has no browser to open a link in, so whose map this is stands in words, as its licences ask.
                 Surface(
                     Modifier.align(Alignment.BottomStart).padding(4.dp),
                     shape = MaterialTheme.shapes.small,

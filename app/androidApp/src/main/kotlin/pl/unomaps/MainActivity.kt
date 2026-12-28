@@ -71,13 +71,24 @@ class MainActivity : ComponentActivity() {
         PendingIntent.getBroadcast(this, 0, Intent(name).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE),
     )
 
+    private fun Ask.Go.named() = Ask.Go(place.copy(name = getString(R.string.dropped_pin)))
+
     private val active get() = navigator.driving || navigator.cruising
 
     private fun act(intent: Intent?) {
         if (intent == null) return
         // Opened again from the list of recent apps: the shortcut was for the first time only.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        askedFor(intent)?.let { asked = it }
+        askedFor(intent)?.let { asked = if (it is Ask.Go && it.place.name.isBlank()) it.named() else it }
+        // Said to the phone rather than to a car. What would need a car's screen is told to be beyond it.
+        intent.data?.let { spokenAct(it.toString()) }?.let { act ->
+            // Any app on the phone can send this, so none may make reports in the driver's name.
+            when (val left = if (spokenReport(act) != null) Spoken.Back else navigator.spoken(this, act)) {
+                is Spoken.Words -> Toast.makeText(this, left.text, Toast.LENGTH_LONG).show()
+                is Spoken.Which, Spoken.Back, Spoken.Follow -> Toast.makeText(this, R.string.car_cannot, Toast.LENGTH_LONG).show()
+                Spoken.Done -> Unit
+            }
+        }
         answered(intent)
         intent.data?.takeIf { it.scheme == "unomaps" }?.let { link ->
             offered = serverLink(link.toString(), BuildConfig.DEBUG)
@@ -130,7 +141,7 @@ class MainActivity : ComponentActivity() {
         val wanted = IntentFilter().apply { addAction(MUTE); addAction(END); addAction(REPORT) }
         ContextCompat.registerReceiver(this, buttons, wanted, ContextCompat.RECEIVER_NOT_EXPORTED)
         // Opened by a shortcut to do something else, the app does not go off into driving mode first.
-        val shortcut = askedFor(intent) != null || intent.data?.scheme == "unomaps"
+        val shortcut = askedFor(intent) != null || intent.data?.scheme in listOf("unomaps", "geo.action")
         setContent {
             val model: MapViewModel = viewModel()
             val dark = model.theme.isDark(model.sunAt)
@@ -169,7 +180,7 @@ class MainActivity : ComponentActivity() {
                         asked = null
                     }
                     // The map screen does the rest, once it is the one shown.
-                    Ask.Search, Ask.Fuel -> {
+                    Ask.Search, Ask.Fuel, is Ask.Find -> {
                         if (navigator.cruising) navigator.stopCruise()
                         // On a route being driven, it is a stop on the way that is looked for.
                         if (navigator.driving) navigator.addingStop = true else navigator.cancel()
