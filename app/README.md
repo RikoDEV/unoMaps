@@ -170,7 +170,7 @@ Limits:
 - Police within 20 m of the line, or across on the left under the same name, are warned of: a road alongside that close
   or that alike is not told apart
 - The floating button offers four kinds of report, without subtypes or "other side". Dragged to the cross at the bottom it
-  is gone until the app is left again
+  is gone until the app is left again; moved elsewhere, it is there the next time too
 - Sections have no tolerance of their own beyond the one for cameras, and a limit that changes inside one is not known
 - Where the road splits just before a reported thing, only a chime until it is clear which way the car takes
 - No Play Integrity check

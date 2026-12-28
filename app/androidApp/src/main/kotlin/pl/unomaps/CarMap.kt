@@ -44,14 +44,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.savedstate.SavedStateRegistry
-import androidx.savedstate.SavedStateRegistryController
-import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlin.math.log2
 import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraFit
@@ -96,23 +88,6 @@ class CarView {
     }
 }
 
-/** Compose wants an owner for its lifecycle and saved state, which a window outside any activity does not bring. */
-private class Owner : LifecycleOwner, SavedStateRegistryOwner {
-    private val registry = LifecycleRegistry(this)
-    private val saved = SavedStateRegistryController.create(this)
-    override val lifecycle: Lifecycle get() = registry
-    override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
-
-    init {
-        saved.performRestore(null)
-        registry.currentState = Lifecycle.State.RESUMED
-    }
-
-    fun end() {
-        registry.currentState = Lifecycle.State.DESTROYED
-    }
-}
-
 /**
  * Draws the map on the car's screen: a display of our own backed by the surface the car gives, showing the same map
  * layers as the phone. Only the map and what concerns the drive go there; turns and buttons are the car's to draw.
@@ -124,7 +99,7 @@ class CarMap(
 ) : SurfaceCallback {
     private var display: VirtualDisplay? = null
     private var window: Presentation? = null
-    private var owner: Owner? = null
+    private var owner: WindowOwner? = null
 
     override fun onSurfaceAvailable(container: SurfaceContainer) {
         val surface = container.surface ?: return
@@ -137,12 +112,9 @@ class CarMap(
         )
         display = virtual
         val presentation = Presentation(car, virtual.display)
-        val its = Owner()
+        val its = WindowOwner()
         val content = ComposeView(presentation.context)
-        presentation.window?.decorView?.let {
-            it.setViewTreeLifecycleOwner(its)
-            it.setViewTreeSavedStateRegistryOwner(its)
-        }
+        presentation.window?.decorView?.let(its::own)
         content.setContent { AppTheme(view.night) { CarMapContent(navigator, view, bare) } }
         presentation.setContentView(content)
         try {
@@ -338,7 +310,7 @@ private fun CarMapContent(navigator: Navigator, view: CarView, bare: Boolean) {
                         navigator.watcher, Modifier.align(Alignment.TopStart).padding(8.dp).width(300.dp)
                             .onGloballyPositioned { cards = it.boundsInRoot() },
                         onLook = look,
-                    ) { SpeedPill(navigator.speed, navigator.limit, navigator.colour, navigator.watcher.far, navigator.overtakingBanned) }
+                    ) { SpeedPill(navigator) }
                 }
                 if (!choosing) Notice(navigator.watcher, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp))
                 RoadFacts(
