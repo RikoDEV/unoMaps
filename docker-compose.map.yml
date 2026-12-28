@@ -43,6 +43,20 @@ services:
       valhalla: { condition: service_healthy }
     volumes: ["map:/map"]
 
+  # Asks OpenStreetMap once a day for the cameras and sections as they are now.
+  cameras:
+    image: ${UNOMAPS_IMAGE:-ghcr.io/rikodev/unomaps-server:latest}
+    init: true
+    restart: unless-stopped
+    user: root
+    command: [refresh-cameras, "http://valhalla:8002"]
+    environment:
+      MAP_COUNTRY: ${MAP_COUNTRY:-PL}
+      CAMERAS_OVERPASS_URL:
+    depends_on:
+      import: { condition: service_completed_successfully }
+    volumes: ["map:/map"]
+
   node:
     environment:
       UNOMAPS_VALHALLA: http://valhalla:8002

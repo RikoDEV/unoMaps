@@ -201,6 +201,28 @@ async fn a_known_camera_is_confirmed_not_doubled_and_far_places_are_refused() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_newer_camera_file_is_read_without_a_restart_and_a_broken_one_is_not() {
+    let issuer = serve(unomaps_issuer::router(Arc::new(unomaps_issuer::Issuer::open(None).unwrap()))).await;
+    let file = std::env::temp_dir().join(format!("unomaps-newer-cameras-{}.json", std::process::id()));
+    let write = |text: &str, age: u64| {
+        std::fs::write(&file, text).unwrap();
+        let written = std::time::SystemTime::now() - Duration::from_secs(age);
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(written).unwrap();
+    };
+    let list = |id: &str| format!(r#"{{"cameras":[{{"id":"{id}","red_light":true,"lat":52.2,"lon":21.0,"bearing":null,"limit":null}}],"sections":[]}}"#);
+    write(&list("n1"), 300);
+    let config = Config { issuers: vec![issuer], cameras: Some(file.clone()), sync_seconds: 1, ..Config::default() };
+    let node = serve(router(Node::start(config).await.unwrap())).await;
+    assert_eq!(area(&node).await.cameras[0].id, "n1");
+    write(&list("n2"), 200);
+    wait_for(&node, |a| a.cameras.len() == 1 && a.cameras[0].id == "n2").await;
+    write("{\"cameras\":[", 100);
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(area(&node).await.cameras[0].id, "n2");
+    std::fs::remove_file(file).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn fifty_noisy_reports_split_between_two_nodes_are_the_same_single_marker() {
     let issuer = serve(unomaps_issuer::router(Arc::new(unomaps_issuer::Issuer::open(None).unwrap()))).await;
     let config = Config { issuers: vec![issuer.clone()], sync_seconds: 1, ..Config::default() };

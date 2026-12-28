@@ -40,6 +40,7 @@ app shows that address with its privacy policy, so give one that is read.
     unomaps-importer <poland.osm.pbf> cameras.json http://127.0.0.1:8002
     unomaps-importer --restrictions <poland.osm.pbf> restrictions.json
     unomaps-importer --places <poland.osm.pbf> places
+    unomaps-importer --refresh cameras.json http://127.0.0.1:8002      # newer cameras, without an extract
     unomaps-issuer --data data/issuer --contact privacy@your.domain
     unomaps-node --contact privacy@your.domain --data data/node1 --cameras cameras.json --valhalla http://127.0.0.1:8002 \
         --photon <Photon address> --overpass <Overpass endpoint> \

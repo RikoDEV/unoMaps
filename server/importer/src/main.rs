@@ -11,11 +11,17 @@
 //! unomaps-importer --places poland.osm.pbf places
 //!
 //! the folder of places and addresses that phones search without a connection.
+//!
+//! unomaps-importer --refresh cameras.json http://127.0.0.1:8002
+//!
+//! asks an Overpass server for the cameras and sections as they are now and replaces the file, without an extract.
 
 mod places;
+mod refresh;
 mod restrictions;
 
 use std::collections::{HashMap, HashSet};
+use std::time::Duration;
 
 use osmpbf::{Element, ElementReader, RelMemberType};
 use unomaps_core::cameras::{Camera, Cameras, Section};
@@ -36,6 +42,63 @@ struct Enforcement {
 struct Tagged {
     limit: Option<u32>,
     direction: Option<String>,
+}
+
+impl Enforcement {
+    /// None for a relation that is not one. Members are the relation's nodes, with their roles.
+    fn read<'a>(id: i64, tags: &HashMap<&str, &str>, members: impl Iterator<Item = (&'a str, i64)>) -> Option<Enforcement> {
+        if tags.get("type") != Some(&"enforcement") {
+            return None;
+        }
+        let mut e = Enforcement {
+            id,
+            kind: tags.get("enforcement").copied().unwrap_or_default().to_string(),
+            limit: tags.get("maxspeed").and_then(|v| v.parse().ok()),
+            ..Default::default()
+        };
+        for (role, node) in members {
+            match role {
+                "from" => e.from = Some(node),
+                "to" => e.to = Some(node),
+                "device" => e.devices.push(node),
+                _ => {}
+            }
+        }
+        Some(e)
+    }
+}
+
+impl Tagged {
+    /// None for a node that is not a camera.
+    fn read(tags: &HashMap<&str, &str>) -> Option<Tagged> {
+        (tags.get("highway") == Some(&"speed_camera")).then(|| Tagged {
+            limit: tags.get("maxspeed").and_then(|v| v.parse().ok()),
+            direction: tags.get("direction").or_else(|| tags.get("camera:direction")).map(|d| d.to_string()),
+        })
+    }
+}
+
+/// What the map says about cameras, before it is made into the node's file.
+#[derive(Default)]
+struct Found {
+    enforcements: Vec<Enforcement>,
+    tagged: HashMap<i64, Tagged>,
+    places: HashMap<i64, Point>,
+    /// For cameras whose direction is relative to their way: the nodes before and after them there.
+    segments: HashMap<i64, (i64, i64)>,
+}
+
+fn relative(tagged: &HashMap<i64, Tagged>) -> HashSet<i64> {
+    let along = |t: &Tagged| matches!(t.direction.as_deref(), Some("forward" | "backward"));
+    tagged.iter().filter(|(_, t)| along(t)).map(|(id, _)| *id).collect()
+}
+
+fn neighbours(way: &[i64], relative: &HashSet<i64>, segments: &mut HashMap<i64, (i64, i64)>) {
+    for (i, node) in way.iter().enumerate() {
+        if relative.contains(node) && way.len() > 1 {
+            segments.insert(*node, (way[i.saturating_sub(1)], way[(i + 1).min(way.len() - 1)]));
+        }
+    }
 }
 
 fn bearing(a: Point, b: Point) -> f64 {
@@ -65,7 +128,8 @@ fn road(router: &str, from: Point, to: Point) -> anyhow::Result<(f64, Vec<[f64; 
         "costing": "auto",
         "directions_type": "none",
     });
-    let answer: serde_json::Value = ureq::post(format!("{router}/route")).send_json(&request)?.body_mut().read_json()?;
+    let question = ureq::post(format!("{router}/route")).config().timeout_global(Some(Duration::from_secs(30))).build();
+    let answer: serde_json::Value = question.send_json(&request)?.body_mut().read_json()?;
     let leg = &answer["trip"]["legs"][0];
     let shape = leg["shape"].as_str().ok_or_else(|| anyhow::anyhow!("no route"))?;
     let length = leg["summary"]["length"].as_f64().unwrap_or(0.0) * 1000.0;
@@ -112,36 +176,39 @@ fn main() -> anyhow::Result<()> {
         println!("{lines} places in {files} files");
         return Ok(());
     }
+    if let [flag, output, router] = args.as_slice()
+        && flag == "--refresh"
+    {
+        return refresh::run(std::path::Path::new(output), router);
+    }
     let [input, output, rest @ ..] = args.as_slice() else {
-        anyhow::bail!("usage: unomaps-importer [--restrictions|--places] <extract.osm.pbf> <out> [router]");
+        anyhow::bail!("usage: unomaps-importer [--restrictions|--places] <extract.osm.pbf> <out> [router], or --refresh <cameras.json> <router>");
     };
 
+    let (all, failed) = build(&from_extract(input)?, rest.first().map(String::as_str));
+    std::fs::write(output, serde_json::to_vec(&all)?)?;
+    summary(&all, failed);
+    Ok(())
+}
+
+fn summary(all: &Cameras, failed: usize) {
+    println!(
+        "{} cameras ({} with a direction, {} red light), {} sections, {failed} sections left out",
+        all.cameras.len(),
+        all.cameras.iter().filter(|c| c.bearing.is_some()).count(),
+        all.cameras.iter().filter(|c| c.red_light).count(),
+        all.sections.len(),
+    );
+}
+
+fn from_extract(input: &str) -> anyhow::Result<Found> {
     // Relations come last in an extract but say which nodes matter, so they are read first.
     let mut enforcements = Vec::new();
     each(input, |element| {
         let Element::Relation(relation) = element else { return };
-        let tags: HashMap<&str, &str> = relation.tags().collect();
-        if tags.get("type") != Some(&"enforcement") {
-            return;
-        }
-        let mut e = Enforcement {
-            id: relation.id(),
-            kind: tags.get("enforcement").copied().unwrap_or_default().to_string(),
-            limit: tags.get("maxspeed").and_then(|v| v.parse().ok()),
-            ..Default::default()
-        };
-        for member in relation.members() {
-            if member.member_type != RelMemberType::Node {
-                continue;
-            }
-            match member.role() {
-                Ok("from") => e.from = Some(member.member_id),
-                Ok("to") => e.to = Some(member.member_id),
-                Ok("device") => e.devices.push(member.member_id),
-                _ => {}
-            }
-        }
-        enforcements.push(e);
+        let nodes = relation.members().filter(|m| m.member_type == RelMemberType::Node);
+        let nodes = nodes.filter_map(|m| Some((m.role().ok()?, m.member_id)));
+        enforcements.extend(Enforcement::read(relation.id(), &relation.tags().collect(), nodes));
     })?;
     let wanted: HashSet<i64> =
         enforcements.iter().flat_map(|e| e.devices.iter().copied().chain(e.from).chain(e.to)).collect();
@@ -149,45 +216,28 @@ fn main() -> anyhow::Result<()> {
     let mut places: HashMap<i64, Point> = HashMap::new();
     let mut tagged: HashMap<i64, Tagged> = HashMap::new();
     each(input, |element| {
-        let (id, at, tags): (i64, Point, Vec<(&str, &str)>) = match &element {
+        let (id, at, tags): (i64, Point, HashMap<&str, &str>) = match &element {
             Element::Node(n) => (n.id(), (n.lat(), n.lon()), n.tags().collect()),
             Element::DenseNode(n) => (n.id(), (n.lat(), n.lon()), n.tags().collect()),
             _ => return,
         };
-        let camera = tags.contains(&("highway", "speed_camera"));
-        if camera {
-            let get = |key| tags.iter().find(|t| t.0 == key).map(|t| t.1);
-            tagged.insert(
-                id,
-                Tagged {
-                    limit: get("maxspeed").and_then(|v| v.parse().ok()),
-                    direction: get("direction").or_else(|| get("camera:direction")).map(str::to_string),
-                },
-            );
-        }
-        if camera || wanted.contains(&id) {
+        let camera = Tagged::read(&tags);
+        let wanted = camera.is_some() || wanted.contains(&id);
+        tagged.extend(camera.map(|c| (id, c)));
+        if wanted {
             places.insert(id, at);
         }
     })?;
 
     // "forward" and "backward" are relative to the way the node is on: find its neighbours there.
-    let relative: HashSet<i64> = tagged
-        .iter()
-        .filter(|(_, t)| matches!(t.direction.as_deref(), Some("forward" | "backward")))
-        .map(|(id, _)| *id)
-        .collect();
+    let relative = relative(&tagged);
     let mut segments: HashMap<i64, (i64, i64)> = HashMap::new();
     each(input, |element| {
         let Element::Way(way) = element else { return };
         if !way.tags().any(|t| t.0 == "highway") {
             return;
         }
-        let nodes: Vec<i64> = way.refs().collect();
-        for (i, node) in nodes.iter().enumerate() {
-            if relative.contains(node) && nodes.len() > 1 {
-                segments.insert(*node, (nodes[i.saturating_sub(1)], nodes[(i + 1).min(nodes.len() - 1)]));
-            }
-        }
+        neighbours(&way.refs().collect::<Vec<_>>(), &relative, &mut segments);
     })?;
     let ends: HashSet<i64> = segments.values().flat_map(|(a, b)| [*a, *b]).collect();
     each(input, |element| match element {
@@ -195,9 +245,14 @@ fn main() -> anyhow::Result<()> {
         Element::DenseNode(n) if ends.contains(&n.id()) => drop(places.insert(n.id(), (n.lat(), n.lon()))),
         _ => {}
     })?;
+    Ok(Found { enforcements, tagged, places, segments })
+}
 
+/// The node's file, and how many sections had to be left out of it.
+fn build(found: &Found, router: Option<&str>) -> (Cameras, usize) {
+    let Found { enforcements, tagged, places, segments } = found;
     let mut cameras: HashMap<i64, Camera> = HashMap::new();
-    for (id, tags) in &tagged {
+    for (id, tags) in tagged {
         let Some(&(lat, lon)) = places.get(id) else { continue };
         let watched = tags.direction.as_deref().and_then(|d| match d {
             "forward" | "backward" => {
@@ -216,7 +271,7 @@ fn main() -> anyhow::Result<()> {
 
     let mut sections = Vec::new();
     let mut failed = 0;
-    for e in &enforcements {
+    for e in enforcements {
         let at = |id: Option<i64>| id.and_then(|i| places.get(&i).copied());
         match e.kind.as_str() {
             "maxspeed" | "traffic_signals" => {
@@ -242,7 +297,7 @@ fn main() -> anyhow::Result<()> {
                 }
             }
             "average_speed" => {
-                let (Some(router), Some(from), Some(to)) = (rest.first(), at(e.from), at(e.to)) else {
+                let (Some(router), Some(from), Some(to)) = (router, at(e.from), at(e.to)) else {
                     failed += 1;
                     continue;
                 };
@@ -267,15 +322,7 @@ fn main() -> anyhow::Result<()> {
     let mut all = Cameras { cameras: cameras.into_values().collect(), sections };
     all.cameras.sort_by(|a, b| a.id.cmp(&b.id));
     all.sections.sort_by(|a, b| a.id.cmp(&b.id));
-    std::fs::write(output, serde_json::to_vec(&all)?)?;
-    println!(
-        "{} cameras ({} with a direction, {} red light), {} sections, {failed} sections left out",
-        all.cameras.len(),
-        all.cameras.iter().filter(|c| c.bearing.is_some()).count(),
-        all.cameras.iter().filter(|c| c.red_light).count(),
-        all.sections.len(),
-    );
-    Ok(())
+    (all, failed)
 }
 
 #[cfg(test)]
