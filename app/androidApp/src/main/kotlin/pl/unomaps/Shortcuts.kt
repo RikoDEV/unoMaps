@@ -7,11 +7,12 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 
-/** What a shortcut held down on the launcher asks of the app. Driving mode has [EXTRA_DRIVE] of its own. */
+/** What a shortcut held down on the launcher, a `geo:` link or the assistant asks of the app. Driving mode has [EXTRA_DRIVE] of its own. */
 sealed interface Ask {
     data object Search : Ask
     data object Fuel : Ask
     data class Go(val place: Place) : Ask
+    data class Find(val words: String) : Ask
 }
 
 /** The names `res/xml/shortcuts.xml` uses too. */
@@ -35,11 +36,20 @@ fun askedFor(intent: Intent?): Ask? = when (intent?.getStringExtra(ASK)) {
             null
         }
     }
-    else -> null
+    else -> askedByLink(intent)
+}
+
+/** A `geo:` link: a place on the map, or words to search for. */
+private fun askedByLink(intent: Intent?): Ask? {
+    val (point, words) = geoRequest(intent?.data?.takeIf { it.scheme == "geo" }?.schemeSpecificPart ?: return null)
+    return if (point != null) Ask.Go(Place(words.orEmpty(), "", point)) else words?.let(Ask::Find)
 }
 
 /** So that turning the phone or coming back later does not do it again. */
-fun answered(intent: Intent) = intent.removeExtra(ASK)
+fun answered(intent: Intent) {
+    intent.removeExtra(ASK)
+    if (intent.data?.scheme in listOf("geo", "geo.action")) intent.data = null
+}
 
 /** The latest saved places, one hold on the app's icon away. Their names are then shown by the launcher. */
 fun publishShortcuts(context: Context, saved: List<Place>) {

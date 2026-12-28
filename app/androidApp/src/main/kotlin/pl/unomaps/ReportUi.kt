@@ -224,7 +224,8 @@ private fun SpotLayer(
     icons: List<Case<StringValue, ImageValue>>,
     minZoom: Float = 0f,
     maxZoom: Float = 24f,
-    filter: Expression<BooleanValue> = const(true),
+    // True of everything drawn here. A bare "true" is no filter to the map, which then leaves the whole layer out.
+    filter: Expression<BooleanValue> = feature.has("category"),
 ) {
     SymbolLayer(
         id = id, source = source, minZoom = minZoom, maxZoom = maxZoom, filter = filter,

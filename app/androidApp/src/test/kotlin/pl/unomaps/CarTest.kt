@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import uniffi.ferrostar.ManeuverModifier
 import uniffi.ferrostar.ManeuverType
+import uniffi.unomaps_core.Kind
 
 class CarTest {
     @Test
@@ -36,5 +37,37 @@ class CarTest {
         assertEquals(null to "Marszałkowska 1", geoRequest("geo:0,0?q=Marszałkowska 1"))
         assertEquals(Point(52.2, 21.0) to "Dworzec", geoRequest("geo:52.2,21.0?q=Dworzec&z=14"))
         assertNull(geoRequest("geo:0,0").first)
+    }
+
+    @Test
+    fun wordsToSearchForWithPluses() {
+        assertEquals(null to "coffee shop", geoRequest("geo:0,0?q=coffee+shop&mode=w&intent=navigation"))
+    }
+
+    @Test
+    fun thingsAskedAloud() {
+        assertEquals(mapOf("act" to "mute"), spokenAct("geo.action:?act=mute"))
+        assertEquals(
+            mapOf("act" to "report_crash", "accident_type" to "major"),
+            spokenAct("geo.action:?act=report_crash&accident_type=major"),
+        )
+        assertNull(spokenAct("geo.action:"))
+        assertNull(spokenAct("geo:0,0?q=act=mute"))
+    }
+
+    @Test
+    fun reportsMadeAloud() {
+        fun of(vararg act: Pair<String, String>) = spokenReport(mapOf(*act))
+        assertEquals(
+            SpokenReport(ReportGroup.Police, Kind.POLICE, otherSide = true),
+            of("act" to "report_police", "road_direction" to "other_side"),
+        )
+        assertEquals(Kind.CRASH_MAJOR, of("act" to "report_crash", "accident_type" to "major")?.kind)
+        assertEquals(Kind.POTHOLE, of("act" to "report_hazard", "hazard_type" to "pothole")?.kind)
+        // Not said how much is closed: the driver is asked, not guessed for.
+        assertEquals(SpokenReport(ReportGroup.Closure, null, otherSide = false), of("act" to "report_road_closure"))
+        // There is no kind for it, so nothing else is sent in its place.
+        assertNull(of("act" to "report_hazard", "hazard_type" to "broken_traffic_light"))
+        assertNull(of("act" to "mute"))
     }
 }

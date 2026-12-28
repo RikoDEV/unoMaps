@@ -2,7 +2,7 @@
 
 The same words as the app's Settings > About > Privacy policy page.
 
-Last updated 13 December 2026
+Last updated 26 December 2026
 
 ## In short
 
@@ -21,7 +21,7 @@ Our server software does not log requests or addresses. It may hold what a servi
 - **Planning a route:** Start, destination and your route choices, again each time the route is planned anew. For a truck also its size and weight, rounded up, and whether it carries dangerous goods. The map areas along every route are requested too, for what is reported on it, and again while you look at it or drive it, which shows roughly where it goes. In an area you have downloaded, the phone plans the route itself: start and destination are then sent only to find a way round a jam or when the phone cannot find one.
 - **Driving:** The map areas around you (each about 250 km²), to fetch reports, cameras, traffic, truck limits and declared drone flights. Without a route, also your latest positions, to tell which road you are on, and short route questions about what is ahead. In a downloaded area the phone answers these itself. Once a minute while driving, the phone also marks which area it is in, with no identifier, so that drivers nearby can be counted; the mark is forgotten after 3 minutes.
 - **Downloaded maps:** Only if you download an area: the map server is asked for all its map, and our server for the routing and search data, cameras and truck limits of its areas (each about 250 km²).
-- **Search and places:** What you type, with your position rounded to about 1 km. When you long-press the map or ask what is nearby: that exact point or the area. When you search for a kind of place, such as a pharmacy: the area around you, or around the town you name. When you open a place found by its name: which object of the map it is, to fetch its hours and phone number, and a route to it from where you are, to show how long the drive takes.
+- **Search and places:** What you type, with your position rounded to about 1 km. When you long-press the map or ask what is nearby: that exact point or the area. When you search for a kind of place, such as a pharmacy: the area around you, or around the town you name. When you open a place found by its name: which object of the map it is, to fetch its hours and phone number, and a route to it from where you are, to show how long the drive takes. If you search by voice, your phone's own speech app listens and may send what you say to its maker, such as Google; unoMaps gets only the words.
 - **Opening hours:** To show them, where the places found stand (to about 100 m), not their names.
 - **Wikipedia:** For a place with an article, its title; a server fetches the summary and picture for you.\n- **Charging stations:** For a charging station you look at, its position; where a server's operator offers it, the server asks Open Charge Map for you.
 - **Reviews:** To show them, the small area around the places on screen, not their names. When you publish a review: your stars and words, the name you sign with if you give one, the place and the time. It is public for anyone, under CC BY 4.0, signed with a key made for that place only, unless you choose to link it: linked reviews share one key, so anyone can see the same person wrote them. You can delete it in the app, but copies others have made stay.

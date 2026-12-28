@@ -47,6 +47,15 @@ class RoadsTest {
     }
 
     @Test
+    fun aNumberIsNotAStreetName() {
+        fun street(names: String) = roadOf(org.json.JSONObject("{$names}")).street
+        assertEquals(false, street(""))
+        assertEquals(false, street(""""names":["719"]"""))
+        assertEquals(false, street(""""names":["S7","E77"]"""))
+        assertEquals(true, street(""""names":["719","Żwirki i Wigury"]"""))
+    }
+
+    @Test
     fun aReportIsPlacedOnItsRoad() {
         val road = listOf(Point(52.000, 21.0), Point(52.001, 21.0), Point(52.002, 21.0))
         // 14 m to the side: onto the road, level with where it was.
@@ -58,5 +67,17 @@ class RoadsTest {
         // Too far to be on it, or no road at all.
         assertEquals(21.001, snapToRoad(Point(52.0005, 21.001), road).lon, 1e-9)
         assertEquals(21.001, snapToRoad(Point(52.0005, 21.001), emptyList()).lon, 1e-9)
+    }
+
+    @Test
+    fun theNameIsOfTheRoadHereNotOfTheStep() {
+        val road = Road("residential", 0, "road")
+        fun at(lat: Double) = listOf(Point(lat, 21.0), Point(lat + 0.01, 21.0))
+        val roads = listOf(Stretch(at(52.0), road), Stretch(at(52.01), road, name = "Polna"))
+        assertNull(nameAt(roads, Point(52.005, 21.0), "Polna"))
+        assertEquals("Polna", nameAt(roads, Point(52.015, 21.0), "Leśna"))
+        // Not known yet: the step's own is the best there is.
+        assertEquals("Leśna", nameAt(emptyList(), Point(52.005, 21.0), "Leśna"))
+        assertNull(nameAt(emptyList(), Point(52.005, 21.0), " "))
     }
 }

@@ -32,6 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -68,6 +71,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
     }
 
     val pose = remember { mutableStateOf<Pose?>(null) }
+    var cards by remember { mutableStateOf(Rect.Zero) }
     var facts by remember { mutableStateOf(emptyList<RoadFact>()) }
     val map = onSharedMap("drive") {
         if (!following) CarLayer({ pose.value }, inPictureInPicture)
@@ -99,7 +103,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
     Box(Modifier.fillMaxSize().onSizeChanged { mapHeight = it.height }) {
         MapUnder(
             viewportInsets = PaddingValues(bottom = if (inPictureInPicture) SmallPanelHeight else 76.dp),
-            overlay = { if (!inPictureInPicture) Credits(compass = false, corner = true) },
+            overlay = { if (!inPictureInPicture) Credits(corner = true) },
             // A drag hands the map to the user; the re-centre button gives it back. On the map itself, not the whole
             // screen, so that a swipe on a card over it is not taken for one.
             interactions = MapInteractions {
@@ -121,6 +125,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
             SmallPanel(navigator, Modifier.align(Alignment.BottomCenter))
             return@Box
         }
+        if (following) ComingMark(map, navigator.watcher, { shown.value }, cards, onLook = look)
 
         Column(
             Modifier.align(Alignment.TopStart).statusBarsPadding().padding(6.dp).widthIn(max = 420.dp),
@@ -132,6 +137,10 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
                     // Nothing left over from before the drive is mistaken for what is searched for now.
                     model.clear()
                     model.openSearch()
+                }, onWords = {
+                    model.submit(it, here?.let { at -> Point(at.lat, at.lon) } ?: start)
+                    // What was found is shown by the map screen.
+                    navigator.stopCruise()
                 }) {
                     ProfileMenu(
                         navigator, model, menu, { menu = it },
@@ -139,7 +148,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
                     )
                 }
             }
-            DriveCards(navigator.watcher, onLook = look) {
+            DriveCards(navigator.watcher, Modifier.onGloballyPositioned { cards = it.boundsInRoot() }, onLook = look) {
                     SpeedPill(
                         navigator.speed, navigator.limit, navigator.colour, navigator.watcher.far,
                         navigator.overtakingBanned, look, onWrongLimit = navigator.watcher::wrongLimit

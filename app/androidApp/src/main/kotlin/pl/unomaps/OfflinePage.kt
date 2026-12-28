@@ -159,7 +159,7 @@ fun AreaPicker(areas: OfflineAreas, dark: Boolean, at: Point?, onClose: () -> Un
             modifier = Modifier.fillMaxSize(), state = map,
             // The map's credits stay above the card.
             viewportInsets = PaddingValues(bottom = 160.dp),
-            overlay = { Credits(compass = false) },
+            overlay = { Credits() },
         )
         // Read off the map's own view, so it follows every drag and pinch.
         val box = map.viewport?.let { view ->

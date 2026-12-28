@@ -26,6 +26,28 @@ class CruiseTest {
     }
 
     @Test
+    fun asksFromTheVeryFirstPoint() {
+        assertEquals(listOf(start, start), asking(listOf(start), null))
+        val (behind, now) = asking(listOf(start), 90.0)
+        assertEquals(start, now)
+        assertEquals(15.0, distanceMetres(behind, now), 0.2)
+        assertEquals(90.0, heading(behind, now), 0.5)
+        assertEquals(listOf(start, north(20)), asking(listOf(start, north(20)), 0.0))
+    }
+
+    @Test
+    fun asksSoonerOffTheKnownRoad() {
+        val known = Matched(50, Road("tertiary", 5, "road"), null, listOf(start, north(100)))
+        assertEquals(30.0, askEvery(known, north(60)), 0.0)
+        // On past the end of what was matched, and as far aside as a position strays.
+        assertEquals(30.0, askEvery(known, north(125)), 0.0)
+        assertEquals(30.0, askEvery(known, Point(north(60).lat, 21.0001)), 0.0)
+        assertEquals(8.0, askEvery(known, Point(north(60).lat, 21.0003)), 0.0)
+        assertEquals(8.0, askEvery(null, start), 0.0)
+        assertEquals(8.0, askEvery(known.copy(line = emptyList()), start), 0.0)
+    }
+
+    @Test
     fun readsTheRoadOfTheNewestPoint() {
         val answer = """{"edges":[
             {"speed_limit":70,"road_class":"primary","density":9,"use":"road","names":["Aleja"]},

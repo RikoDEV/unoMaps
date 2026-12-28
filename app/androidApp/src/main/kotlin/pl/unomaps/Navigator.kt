@@ -40,12 +40,15 @@ import com.stadiamaps.ferrostar.core.location.toUserLocation
 import com.stadiamaps.ferrostar.core.service.FerrostarForegroundServiceManager
 import java.io.IOException
 import java.time.Duration
+import java.time.LocalDateTime
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -97,6 +100,10 @@ class Navigator(private val app: Application) {
     var routedByPhone by mutableStateOf(false)
         private set
 
+    /** Unpaved roads were to be avoided, and the latest route could not be made without them. */
+    var unpavedAnyway by mutableStateOf(false)
+        private set
+
     private val network by lazy {
         OkHttpClient.Builder().callTimeout(Duration.ofSeconds(20)).build().toOkHttpClientProvider()
     }
@@ -124,10 +131,22 @@ class Navigator(private val app: Application) {
 
         override suspend fun call(request: RouteRequest): IResponse {
             val asked = request as RouteRequest.HttpPost
-            var sent = asked.body.decodeToString().let { if (trucks.driving) keepOffRestricted(it) else it }
+            var sent = leavingAt(asked.body.decodeToString(), LocalDateTime.now())
+                .let { if (trucks.driving) keepOffRestricted(it) else it }
             var phone = false
             var server = false
             var (response, body) = ask(asked, sent, server) { phone = it }
+            var lifted = false
+            // Some places cannot be reached on paved roads alone: better a route that says so than none.
+            if (!response.isSuccessful) withUnpaved(sent)?.let { eased ->
+                val (next, found) = ask(asked, eased, server) { phone = it }
+                if (next.isSuccessful && found != null) {
+                    response = next
+                    body = found
+                    sent = eased
+                    lifted = true
+                }
+            }
             var blind = false
             if (phone) {
                 val jams = body?.let { jams(it.decodeToString()) }
@@ -164,6 +183,7 @@ class Navigator(private val app: Application) {
                 }
             }
             routedByPhone = phone && blind
+            unpavedAnyway = lifted
             if (response.isSuccessful && body != null) {
                 try {
                     // Newest first; the cap keeps a day of re-routing from piling up.
@@ -238,6 +258,11 @@ class Navigator(private val app: Application) {
     var avoidMotorways by mutableStateOf(prefs.getBoolean("avoidMotorways", false))
         private set
 
+    var avoidFerries by mutableStateOf(prefs.getBoolean("avoidFerries", false))
+        private set
+    var avoidUnpaved by mutableStateOf(prefs.getBoolean("avoidUnpaved", false))
+        private set
+
     val trucks = Trucks(app) { settings.vehicle == Vehicle.Truck }
 
     /** The mapped limits on the chosen route; null while unknown. */
@@ -271,7 +296,9 @@ class Navigator(private val app: Application) {
             "${BuildConfig.VALHALLA_URL}/route",
             // Never a car's route for a truck.
             if (trucks.driving) "truck" else "auto",
-            routeOptions(Locale.getDefault().language, avoidTolls, avoidMotorways, trucks.current?.costing()),
+            routeOptions(
+                Locale.getDefault().language, avoidTolls, avoidMotorways, avoidFerries, avoidUnpaved, trucks.current?.costing(),
+            ),
         ),
         httpClient = http,
         locationProvider = locations,
@@ -308,7 +335,9 @@ class Navigator(private val app: Application) {
         private set
 
     /** While a changed list of stops is being routed, the drive still follows the old one. */
-    private var changing = false
+    private var changing by mutableStateOf(false)
+    /** Between routes: what is known of the next turn no longer holds. */
+    val rerouting: Boolean get() = state.isCalculatingNewRoute || changing
 
     /** The routes offered before the drive starts, best first. */
     var routes by mutableStateOf<List<Route>>(emptyList())
@@ -486,7 +515,12 @@ class Navigator(private val app: Application) {
     private var matched: Matched? = null
     private var matchedAt: Point? = null
     private var askedAt: Point? = null
-    private var matching: Job? = null
+    private var askedTime = 0L
+    /** Questions about the road: how many were asked, the newest one answered, and how many failed in a row. */
+    private var asked = 0
+    private var answered = 0
+    private var unanswered = 0
+    private val matching = MainScope()
     private var lastFix: Location? = null
     private val listener = LocationListener(::onFix)
     private var warner = SpeedWarner()
@@ -608,15 +642,18 @@ class Navigator(private val app: Application) {
     /** Driving mode was started only so that the pill has something to show. */
     private var forPill = false
 
-    /** The driver is going to another app. From the map showing the speed, the pill goes along. */
+    /** The driver is going to another app. From the map the pill goes along too, driving mode or not; a planned route is kept. */
     @SuppressLint("MissingPermission")
     fun goingOut() {
-        if (cruising || !autoDrive || !floats || destination != null || interrupted != null) return
+        if (cruising || !floats || destination != null || interrupted != null) return
         val fine = android.Manifest.permission.ACCESS_FINE_LOCATION
         if (app.checkSelfPermission(fine) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         startCruise()
         forPill = true
     }
+
+    /** The pill was thrown away. Driving mode goes with it if it was only there for the pill; else its warnings go on. */
+    fun pillDropped() = cameBack()
 
     /** Back in the app: the map again, if that is what was left. */
     fun cameBack() {
@@ -702,6 +739,18 @@ class Navigator(private val app: Application) {
     fun toggleAvoidMotorways() {
         avoidMotorways = !avoidMotorways
         prefs.edit().putBoolean("avoidMotorways", avoidMotorways).apply()
+        planAgain()
+    }
+
+    fun toggleAvoidFerries() {
+        avoidFerries = !avoidFerries
+        prefs.edit().putBoolean("avoidFerries", avoidFerries).apply()
+        planAgain()
+    }
+
+    fun toggleAvoidUnpaved() {
+        avoidUnpaved = !avoidUnpaved
+        prefs.edit().putBoolean("avoidUnpaved", avoidUnpaved).apply()
         planAgain()
     }
 
@@ -940,6 +989,7 @@ class Navigator(private val app: Application) {
 
         val snapped = Point(trip.snappedUserLocation.coordinates.lat, trip.snappedUserLocation.coordinates.lng)
         val road = roadAt(roads, snapped)
+        roadName = nameAt(roads, snapped, trip.remainingSteps.firstOrNull()?.roadName)
         // A simulated drive says nothing about the road.
         if (!simulating) {
             val raw = Point(at.coordinates.lat, at.coordinates.lng)
@@ -963,8 +1013,8 @@ class Navigator(private val app: Application) {
         judge(speedLimitKmh(trip.annotationJson), road)
         if (!simulating) {
             trips.fix(
-                snapped, (measured ?: 0.0) * 3.6, course, at.horizontalAccuracy, limit?.kmh,
-                trip.remainingSteps.firstOrNull()?.roadName,
+                snapped, (measured ?: 0.0) * 3.6, course, at.horizontalAccuracy, limit?.sure,
+                roadName,
             )
         }
     }
@@ -980,11 +1030,11 @@ class Navigator(private val app: Application) {
         )
         limit = limitFor(own?.toInt() ?: signed, road, settings.vehicle)
         overtakingBanned = trucks.current?.let { noOvertaking(it.weight, road, signed) } == true
-        limit?.kmh?.let {
+        limit?.sure?.let {
             if (it != announced && announced != null && settings.announceLimits) say(app.getString(R.string.say_limit, it))
             announced = it
         }
-        val status = warner.update(speed, limit?.kmh, road, settings, SystemClock.elapsedRealtime())
+        val status = warner.update(speed, limit?.sure, road, settings, SystemClock.elapsedRealtime())
         colour = status.colour
         if (status.alert != SpeedAlert.None) alert(status.alert)
     }
@@ -1024,6 +1074,9 @@ class Navigator(private val app: Application) {
     }
 
     private fun say(text: String) = engine.say(text, Priority.Info)
+
+    /** Says what the driver asked for aloud. */
+    fun answer(text: String) = say(text)
 
     private fun alert(alert: SpeedAlert) {
         val severe = alert == SpeedAlert.Severe
@@ -1097,6 +1150,8 @@ class Navigator(private val app: Application) {
         engine.start()
         val manager = app.getSystemService(LocationManager::class.java)
         manager.precisely(1_000L, app.mainExecutor, listener)
+        // The map knew the place a moment ago: the limit need not wait for the next fix.
+        manager.recent(within = 10_000)?.let(::onFix)
         try {
             ContextCompat.startForegroundService(app, Intent(app, DriveService::class.java))
         } catch (refused: IllegalStateException) {
@@ -1117,12 +1172,13 @@ class Navigator(private val app: Application) {
         app.getSystemService(LocationManager::class.java).removeUpdates(listener)
         // Still on its way to the foreground, it stops itself on getting there.
         if (DriveService.up) app.stopService(Intent(app, DriveService::class.java))
-        matching?.cancel()
+        matching.coroutineContext.cancelChildren()
         engine.shutdown()
         trail = emptyList()
         matched = null
         matchedAt = null
         askedAt = null
+        unanswered = 0
         lastFix = null
         vague = false
         here = null
@@ -1162,9 +1218,8 @@ class Navigator(private val app: Application) {
         }
         here = Pose(point.lat, point.lon, bearing ?: here?.bearing ?: 0.0)
         trail = extend(trail, point)
-        match(point)
-        // Out of date is as good as unknown: a limit from further back may belong to another road.
-        val current = matched.takeIf { matchedAt?.let { distanceMetres(it, point) < 200 } == true }
+        match(point, bearing)
+        val current = under(point)
         roadName = current?.name
         watcher.onFix(
             Fix(
@@ -1177,28 +1232,54 @@ class Navigator(private val app: Application) {
         judge(current?.signed, current?.road)
         trips.fix(
             point, (measured ?: 0.0) * 3.6, here!!.bearing, if (fix.hasAccuracy()) fix.accuracy.toDouble() else 10.0,
-            limit?.kmh, current?.name,
+            limit?.sure, current?.name,
         )
     }
 
-    private fun match(point: Point) {
-        if (trail.size < 2 || matching?.isActive == true) return
-        if (askedAt?.let { distanceMetres(it, point) < 30 } == true) return
+    /** The road at `point`. Out of date is as good as unknown: one from further back may be another road. */
+    private fun under(point: Point) = matched.takeIf { matchedAt?.let { distanceMetres(it, point) < 200 } == true }
+
+    private fun match(point: Point, bearing: Double?) {
+        val now = SystemClock.elapsedRealtime()
+        val waited = now - askedTime
+        val moved = askedAt?.let { distanceMetres(it, point) }
+        val due = when {
+            moved == null -> true
+            // After a failure also standing still, but ever less often while nobody answers.
+            unanswered > 0 -> moved >= 30 || waited >= minOf(2_000L shl minOf(unanswered - 1, 4), 30_000L)
+            else -> moved >= askEvery(under(point), point)
+        }
+        // One lost on the way must not hold up the next, and a slow line is not to be flooded either.
+        if (!due || matching.coroutineContext.job.children.any { it.isActive } && waited < 3_000) return
         askedAt = point
-        val asked = trail
-        matching = scope.launch {
+        askedTime = now
+        val number = ++asked
+        val shape = asking(trail, bearing)
+        // From one point the road is the likeliest one: good for its limit, not for saying how others drive on it.
+        val guess = trail.size < 2
+        matching.launch {
             try {
-                val request = matchRequest(asked)
-                matched = parseMatch(
-                    Backend.ask("/v1/match", request) {
+                val request = matchRequest(shape)
+                val found = parseMatch(
+                    Backend.ask("/v1/match", request, soon = true) {
                         http("${BuildConfig.VALHALLA_URL}/trace_attributes", request, 5_000)
                     },
                 )
+                unanswered = 0
+                // A newer one was quicker.
+                if (number < answered) return@launch
+                answered = number
+                matched = if (guess) found?.copy(line = emptyList(), way = null) else found
                 matchedAt = point
+                // Shown now, not with the next fix.
+                val current = lastFix?.let { under(Point(it.latitude, it.longitude)) }
+                roadName = current?.name
+                judge(current?.signed, current?.road)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failed: Exception) {
                 // No answer means no limit shown, and no warning.
+                unanswered++
                 Log.w("unoMaps", "could not tell which road this is", failed)
             }
         }
@@ -1321,6 +1402,7 @@ class Navigator(private val app: Application) {
         overtakingBanned = false
         colour = SpeedColour.Normal
         turn = null
+        roadName = null
         roadsJob?.cancel()
         roads = emptyList()
         roadsFor = null

@@ -33,7 +33,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import org.maplibre.compose.overlay.DisappearingCompassButton
 import org.maplibre.compose.overlay.LocalViewportInsets
 
 val mapSources = listOf(
@@ -47,11 +46,11 @@ private var credited = false
 private const val READ_MS = 6_000L
 
 /**
- * The data credits the map licences require, plus the compass when the map is turned. The names show for a few seconds
- * and then fold into a small button, which OpenStreetMap's attribution guidelines allow.
+ * The data credits the map licences require. The names show for a few seconds and then fold into a small
+ * button, which OpenStreetMap's attribution guidelines allow.
  */
 @Composable
-fun Credits(compass: Boolean = true, corner: Boolean = false, folded: Boolean = false) {
+fun Credits(corner: Boolean = false, folded: Boolean = false) {
     // `folded`: a card's small map, which the names would cover much of. The guidelines allow it to start folded.
     var open by remember { mutableStateOf(!credited && !folded) }
     LaunchedEffect(Unit) {
@@ -66,7 +65,6 @@ fun Credits(compass: Boolean = true, corner: Boolean = false, folded: Boolean = 
         Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(4.dp),
     ) {
-        if (compass) DisappearingCompassButton(Modifier.align(Alignment.TopEnd))
         // Open, they stand clear of the road name in the middle of the bottom edge.
         val lift = if (open && !folded) 44.dp else 0.dp
         Row(

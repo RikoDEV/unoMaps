@@ -119,6 +119,8 @@ object Backend {
         /** Told whether the phone itself answered. */
         byPhone: (Boolean) -> Unit = {},
         server: Boolean = false,
+        /** The answer is soon worth nothing: a silent server is given up on early. */
+        soon: Boolean = false,
         direct: suspend () -> String,
     ): String {
         val held = !server && body != null && LocalRouter.covers(path, body)
@@ -128,23 +130,23 @@ object Backend {
             Log.w("unoMaps", "the phone could not answer, so the server is asked", unanswered)
         }
         val cache = Answers.kept
-        val (kind, fresh) = freshFor(path) ?: return asked(path, body, type, byPhone, !held, direct)
-        if (cache == null) return asked(path, body, type, byPhone, !held, direct)
+        val (kind, fresh) = freshFor(path) ?: return asked(path, body, type, byPhone, !held, soon, direct)
+        if (cache == null) return asked(path, body, type, byPhone, !held, soon, direct)
         // The map database running out of time comes back as success with a part of the answer, which is not kept.
         return cache.get(kind, "$path\n${body.orEmpty()}", fresh, keep = { "runtime error" !in it.decodeToString() }) {
-            asked(path, body, type, byPhone, !held, direct).toByteArray()
+            asked(path, body, type, byPhone, !held, soon, direct).toByteArray()
         }.decodeToString()
     }
 
     private suspend fun asked(
         path: String, body: String?, type: String, byPhone: (Boolean) -> Unit,
         /** Whether the phone is still to be asked if nobody else answers. */
-        phone: Boolean, direct: suspend () -> String,
+        phone: Boolean, soon: Boolean, direct: suspend () -> String,
     ): String =
         try {
             val answer = nodes!!.ask(
                 if (body == null) "GET" else "POST", path, if (body == null) "" else type,
-                body?.toByteArray() ?: ByteArray(0), slow = true,
+                body?.toByteArray() ?: ByteArray(0), slow = !soon,
             )
             if (answer.status != 200) throw IOException("node said ${answer.status}")
             answer.body.decodeToString().also { byPhone(false) }

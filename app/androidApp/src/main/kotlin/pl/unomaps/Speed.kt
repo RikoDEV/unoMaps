@@ -3,36 +3,65 @@ package pl.unomaps
 import kotlin.math.roundToInt
 import org.json.JSONObject
 
-/** What the routing server knows about one stretch of road. `density` is how built up it is, 0 to 15. */
-data class Road(val roadClass: String, val density: Int, val use: String, val lanes: Int = 0) {
+/**
+ * What the routing server knows about one stretch of road. `density` is how built up it is, 0 to 15; `street` is
+ * whether it has a name, and not only a number.
+ */
+data class Road(val roadClass: String, val density: Int, val use: String, val lanes: Int = 0, val street: Boolean = false) {
     val fast: Boolean get() = roadClass == "motorway" || roadClass == "trunk"
 }
 
 enum class Vehicle { Car, Motorcycle, Trailer, Truck }
 
-data class Limit(val kmh: Int, val estimated: Boolean)
+/** `doubtful` is an estimate likely enough to show, but not to warn by. */
+data class Limit(val kmh: Int, val estimated: Boolean, val doubtful: Boolean = false) {
+    /** The limit to hold the driver to: null where it may well be wrong. */
+    val sure: Int? get() = kmh.takeUnless { doubtful }
+}
 
 /**
  * The legal default where the map has no sign, and only where it is safe to say: many Polish villages look like open
  * road to the map, so anything doubtful stays unknown, and an unknown limit is never warned about.
+ *
+ * Measured on Polish roads whose limit the map says is the built-up or the open-road one: residential streets are
+ * built-up however sparse the roads around them (98 %), others from the density in `builtUp` on (96 %; main ones 90 %).
+ * Below that see `perhapsBuiltUp`; an unnamed road is there as likely one as the other.
  */
 fun defaultLimit(road: Road): Int? = when {
     road.use == "living_street" -> 20
     road.roadClass == "motorway" -> 140
-    !road.fast && road.density >= 8 -> 50
+    !road.fast && builtUp(road) -> 50
     else -> null
+}
+
+private fun builtUp(road: Road): Boolean = road.density >= 8 || when (road.roadClass) {
+    "residential" -> true
+    // Not a driveway or a car park, where a 50 would only look silly.
+    "service_other" -> road.use == "service_road" || road.use == "alley"
+    // Main roads keep their names, and their 90, a good way out of town.
+    "primary" -> road.street && road.density >= 6
+    "secondary", "tertiary", "unclassified" -> road.density >= if (road.street) 4 else 6
+    else -> false
+}
+
+/** A street name on a sparse road: a village three or four times in five, and else open road. */
+private fun perhapsBuiltUp(road: Road): Boolean = road.street && when (road.roadClass) {
+    "primary" -> road.density >= 2
+    "secondary", "tertiary", "unclassified" -> true
+    else -> false
 }
 
 /** The limit that applies: the sign, else the default, capped for vehicles the law holds to less. */
 fun limitFor(signed: Int?, road: Road?, vehicle: Vehicle): Limit? {
-    val base = signed ?: road?.let(::defaultLimit) ?: return null
+    val likely = signed ?: road?.let(::defaultLimit)
+    val base = likely ?: if (road != null && perhapsBuiltUp(road)) 50 else return null
     val heavy = vehicle == Vehicle.Trailer || vehicle == Vehicle.Truck
     val cap = when {
         !heavy -> base
         road?.fast == true || base >= 120 -> 80
         else -> 70
     }
-    return Limit(minOf(base, cap), estimated = signed == null)
+    return Limit(minOf(base, cap), estimated = signed == null, doubtful = likely == null)
 }
 
 /**
