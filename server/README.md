@@ -40,7 +40,6 @@ app shows that address with its privacy policy, so give one that is read.
     unomaps-importer <poland.osm.pbf> cameras.json http://127.0.0.1:8002
     unomaps-importer --restrictions <poland.osm.pbf> restrictions.json
     unomaps-importer --places <poland.osm.pbf> places
-    unomaps-importer --refresh cameras.json http://127.0.0.1:8002      # newer cameras, without an extract
     unomaps-issuer --data data/issuer --contact privacy@your.domain
     unomaps-node --contact privacy@your.domain --data data/node1 --cameras cameras.json --valhalla http://127.0.0.1:8002 \
         --photon <Photon address> --overpass <Overpass endpoint> \
@@ -54,6 +53,10 @@ behind GDDKiA's public road map: it needs no registration, but it is not a docum
 no direction of travel, so an incident warns both ways, and only its starting point, so a long stretch of works is
 marked at one end. Works that only lower the speed limit are left out. The documented route is registering with the
 [National Access Point](https://kpd.gddkia.gov.pl); reuse asks that it be named as the source.
+
+With `--cameras` and `--valhalla` the node also asks `--cameras-overpass`, the public server unless told otherwise, once
+a day for the cameras and sections of `--country` as they are now. It keeps them in its data folder and serves whichever
+is newer, that list or the importer's file. `--cameras-overpass off` leaves only the file.
 
 The importer asks the router for the road between the two ends of each section. `--valhalla` also makes a node refuse
 reports that are not near a road. A second node needs only the address of the first: messages travel by gossip, and each
