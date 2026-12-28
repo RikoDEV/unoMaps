@@ -3,3 +3,5 @@ build/
 **/build/
 local.properties
 .kotlin/
+# Reference pictures of the screenshot tests, made on each computer.
+/androidApp/src/screenshotTestDebug/
