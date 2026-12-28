@@ -333,8 +333,8 @@ build compiles the shared [core](../core) for the phone and generates its Kotlin
 
 Screenshot tests render the turn banner, speed pill, what-is-ahead card and position marker, light and dark, on the
 computer (`androidApp/src/screenshotTest`). `./gradlew validateDebugScreenshotTest` compares them with the pictures in
-`androidApp/src/screenshotTestDebug/reference`; after a change that is meant, `updateDebugScreenshotTest` writes new
-ones. They are not in CI: the reference pictures were made on Windows.
+`androidApp/src/screenshotTestDebug/reference`, which are not in git: `updateDebugScreenshotTest` makes them, before the
+first change to compare and again after one that is meant. They are not in CI.
 
 ## Release build
 
