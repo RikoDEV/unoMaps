@@ -11,6 +11,7 @@ import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.PathShape
 import android.provider.Settings
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -19,17 +20,25 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.toArgb
 import androidx.graphics.shapes.toPath
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.unomaps_core.Category
 import uniffi.unomaps_core.Kind
 import uniffi.unomaps_core.SectionState
 import uniffi.unomaps_core.categoryOf
+
+private const val BIN = 0xCC202124.toInt()
+
+/** Whether a finger this far from the middle of the bin drops into it; anywhere below it does too. `dp` is in pixels. */
+fun overBin(right: Float, down: Float, dp: Float): Boolean = abs(right) <= 88 * dp && down >= -72 * dp
 
 /**
  * The floating button over other apps: speed and limit, what is coming, and a tap away from reporting. Plain views,
@@ -41,6 +50,8 @@ class Bubble(private val context: Context, private val scope: CoroutineScope, pr
     private var root: View? = null
     private var updating: Job? = null
     private var expanded = false
+    /** Where to drop the pill to be rid of it: there only while it is dragged. */
+    private var bin: View? = null
 
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
 
@@ -120,13 +131,13 @@ class Bubble(private val context: Context, private val scope: CoroutineScope, pr
         if (root != null || !Settings.canDrawOverlays(context)) return
         val speed = text(22f, bold = true)
         val unit = text(11f, bold = true).apply { text = "km/h" }
+        val ring = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.WHITE)
+        }
         val limit = text(18f, bold = true).apply {
             setTextColor(Color.BLACK)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.WHITE)
-                setStroke(dp(5), 0xFFD32F2F.toInt())
-            }
+            background = ring
         }
         val numbers = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -134,10 +145,17 @@ class Bubble(private val context: Context, private val scope: CoroutineScope, pr
             addView(speed)
             addView(unit)
         }
+        // Stands in the sign's place while no limit is known. The launcher's picture has wide margins: scaled past them.
+        val logo = ImageView(context).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleX = 1.7f
+            scaleY = 1.7f
+        }
         // The speed pill of the app: sign and speed, filled amber or red over the limit.
         val face = LinearLayout(context).apply {
             gravity = Gravity.CENTER
             addView(limit, LinearLayout.LayoutParams(dp(44), dp(44)))
+            addView(logo, LinearLayout.LayoutParams(dp(44), dp(44)))
             addView(numbers, LinearLayout.LayoutParams(dp(62), dp(44)))
         }
         val line = text(15f, bold = true).apply {
@@ -182,7 +200,11 @@ class Bubble(private val context: Context, private val scope: CoroutineScope, pr
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(3), dp(3), dp(3), dp(3))
             elevation = dp(6).toFloat()
-            addView(face)
+            // As wide as it needs: filling the panel, it would be cut to the width of whatever is under it.
+            addView(
+                face,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+            )
             addView(section, spaced())
             addView(line, spaced())
             addView(buttons)
@@ -199,12 +221,31 @@ class Bubble(private val context: Context, private val scope: CoroutineScope, pr
         var touched = 0f to 0f
         var from = 0 to 0
         var moved = false
-        face.setOnTouchListener { _, event ->
+        var over = false
+        fun aim(event: MotionEvent) {
+            val target = bin ?: showBin().also { bin = it }
+            // Not laid out yet, it has no place.
+            if (target.height == 0) return
+            val at = IntArray(2).also(target::getLocationOnScreen)
+            val now = overBin(
+                event.rawX - (at[0] + target.width / 2f), event.rawY - (at[1] + target.height / 2f), dp(1).toFloat(),
+            )
+            if (now == over) return
+            over = now
+            if (now) panel.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            panel.animate().alpha(if (now) 0.5f else 1f).setDuration(120)
+            (target as FrameLayout).getChildAt(0).apply {
+                background = rounded(if (now) 0xFFD93025.toInt() else BIN, 32)
+                animate().scaleX(if (now) 1.25f else 1f).scaleY(if (now) 1.25f else 1f).setDuration(120)
+            }
+        }
+        val hold = View.OnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     touched = event.rawX to event.rawY
                     from = place.x to place.y
                     moved = false
+                    over = false
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - touched.first
@@ -212,15 +253,30 @@ class Bubble(private val context: Context, private val scope: CoroutineScope, pr
                     val slop = ViewConfiguration.get(context).scaledTouchSlop
                     if (moved || abs(dx) > slop || abs(dy) > slop) {
                         moved = true
-                        place.x = from.first + dx.toInt()
-                        place.y = from.second + dy.toInt()
+                        // Kept on the screen, or the next drag would first have to make up what went past its edge.
+                        val screen = context.resources.displayMetrics
+                        place.x = (from.first + dx.toInt()).coerceIn(0, maxOf(0, screen.widthPixels - panel.width))
+                        place.y = (from.second + dy.toInt()).coerceIn(0, maxOf(0, screen.heightPixels - panel.height))
                         windows.updateViewLayout(panel, place)
+                        aim(event)
                     }
                 }
-                MotionEvent.ACTION_UP -> if (!moved) expanded = !expanded
+                MotionEvent.ACTION_UP -> when {
+                    !moved -> expanded = !expanded
+                    over -> {
+                        hide()
+                        navigator.pillDropped()
+                    }
+                    else -> hideBin()
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    hideBin()
+                    panel.animate().alpha(1f)
+                }
             }
             true
         }
+        face.setOnTouchListener(hold)
 
         var drawn: Any? = null
         fun draw() {
@@ -239,7 +295,11 @@ class Bubble(private val context: Context, private val scope: CoroutineScope, pr
             line.setTextColor(colours.ink)
             speed.text = navigator.speed?.toString() ?: "–"
             limit.text = navigator.limit?.let { (if (it.estimated) "≈" else "") + it.kmh } ?: ""
+            // Grey for a limit worked out from the law, as on the sign in the app.
+            ring.setStroke(dp(5), (if (navigator.limit?.estimated == true) 0xFF8A8F98 else 0xFFD32F2F).toInt())
+            limit.textSize = if ((limit.text?.length ?: 0) > 2) 15f else 18f
             limit.visibility = if (navigator.limit == null) View.GONE else View.VISIBLE
+            logo.visibility = if (navigator.limit == null) View.VISIBLE else View.GONE
             val notice = watcher.notice?.let(context::getString)
             val view = watcher.section
             section.visibility = if (view == null) View.GONE else View.VISIBLE
@@ -313,14 +373,47 @@ class Bubble(private val context: Context, private val scope: CoroutineScope, pr
         root = panel
         updating = scope.launch {
             while (navigator.driving || navigator.cruising) {
-                delay(500)
+                // A new speed or limit is drawn at once; the rest is looked at twice a second.
+                withTimeoutOrNull(500) {
+                    snapshotFlow { Triple(navigator.speed, navigator.limit, navigator.colour) }.drop(1).first()
+                }
                 draw()
             }
             hide()
         }
     }
 
+    /** A cross in a circle at the bottom of the screen, as the small window of a video has. */
+    private fun showBin(): View {
+        val cross = ImageView(context).apply {
+            setImageResource(R.drawable.ic_close)
+            setColorFilter(Color.WHITE)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = rounded(BIN, 32)
+        }
+        // Room around it to grow in.
+        val target = FrameLayout(context).apply { addView(cross, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER)) }
+        val place = WindowManager.LayoutParams(
+            dp(96), dp(96), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(32)
+        }
+        windows.addView(target, place)
+        target.alpha = 0f
+        target.animate().alpha(1f).setDuration(150)
+        return target
+    }
+
+    private fun hideBin() {
+        bin?.let { windows.removeView(it) }
+        bin = null
+    }
+
     fun hide() {
+        hideBin()
         updating?.cancel()
         root?.let { windows.removeView(it) }
         root = null

@@ -8,7 +8,9 @@ import androidx.car.app.AppManager
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
+import androidx.car.app.CarToast
 import androidx.car.app.Session
+import androidx.car.app.SessionInfo
 import androidx.car.app.model.Action
 import androidx.car.app.model.Alert
 import androidx.car.app.model.CarText
@@ -39,12 +41,14 @@ class CarService : CarAppService() {
                 .build()
         }
 
-    override fun onCreateSession(): Session = CarSession()
+    override fun onCreateSession(sessionInfo: SessionInfo): Session =
+        if (sessionInfo.displayType == SessionInfo.DISPLAY_TYPE_CLUSTER) ClusterSession() else CarSession()
 }
 
 /** A `geo:` address as the place it names: a point, or words to search for. */
 fun geoRequest(address: String): Pair<Point?, String?> {
-    val rest = address.removePrefix("geo:")
+    // The assistant writes spaces as pluses.
+    val rest = address.removePrefix("geo:").replace('+', ' ')
     val query = rest.substringAfter("q=", "").substringBefore('&')
     fun point(text: String): Point? {
         val (lat, lon) = text.substringBefore('(').split(',').takeIf { it.size >= 2 } ?: return null
@@ -79,6 +83,7 @@ private class CarSession : Session(), DefaultLifecycleObserver {
         map = surface
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(surface)
         val screen = DriveScreen(carContext, drive)
+        view.pick = { screen.goTo(drive, it) }
         watch(screen)
         handle(intent)
         return screen
@@ -105,6 +110,7 @@ private class CarSession : Session(), DefaultLifecycleObserver {
                 listOf(
                     navigator.state.tripState, navigator.driving, navigator.turn, navigator.routes, navigator.chosen,
                     navigator.loading, navigator.failed, navigator.watcher.warning?.spot?.id, navigator.sound,
+                    navigator.rerouting,
                 )
             }.distinctUntilChanged().collect {
                 top()?.invalidate()
@@ -119,10 +125,20 @@ private class CarSession : Session(), DefaultLifecycleObserver {
                 root.invalidate()
             }
         }
+        if (!carContext.asks()) lifecycleScope.launch {
+            var asking: AskScreen? = null
+            // The panel takes the place of the turn banner, so it gives way where there is a turn to make.
+            snapshotFlow { navigator.watcher.ask.takeUnless { navigator.turnClose() } }.collect { spot ->
+                asking?.let(screens::remove)
+                asking = null
+                // Not over something the driver is in the middle of.
+                if (spot != null && top() === root) asking = AskScreen(carContext, navigator.watcher, spot).also(screens::push)
+            }
+        }
         lifecycleScope.launch {
             var shown: Int? = null
             snapshotFlow { navigator.watcher.ask }.collect { spot ->
-                if (carContext.carAppApiLevel < 5) return@collect
+                if (!carContext.asks()) return@collect
                 val app = carContext.getCarService(AppManager::class.java)
                 shown?.let(app::dismissAlert)
                 shown = spot?.id?.hashCode()
@@ -149,38 +165,78 @@ private class CarSession : Session(), DefaultLifecycleObserver {
             }
             if (!guiding) return
             val trip = navigator.state.tripState as? TripState.Navigating ?: return
-            val step = carStep(carContext, navigator) ?: return
             val name = navigator.destination?.name ?: return
-            manager.updateTrip(
-                Trip.Builder()
-                    .addStep(step, estimate(trip.progress.distanceToNextManeuver, trip.progress.durationToNextManeuver()))
-                    .addDestination(
-                        Destination.Builder().setName(name).build(),
-                        estimate(
-                            trip.progress.distanceRemaining,
-                            trip.progress.durationRemaining + navigator.routeWatch.delayAhead,
-                        ),
-                    )
-                    .build(),
+            val told = Trip.Builder().addDestination(
+                Destination.Builder().setName(name).build(),
+                estimate(
+                    trip.progress.distanceRemaining, trip.progress.durationRemaining + navigator.routeWatch.delayAhead,
+                ),
             )
+            if (navigator.rerouting) {
+                told.setLoading(true)
+            } else {
+                val step = carStep(carContext, navigator) ?: return
+                told.addStep(step, estimate(trip.progress.distanceToNextManeuver, trip.progress.durationToNextManeuver()))
+                navigator.roadName?.let(told::setCurrentRoad)
+            }
+            manager.updateTrip(told.build())
         } catch (refused: IllegalStateException) {
             Log.w("unoMaps", "the car would not take the trip", refused)
         }
     }
 
-    /** "Navigate to…" said to the car, or sent from another app. */
+    private fun toast(text: String) = CarToast.makeText(carContext, text, CarToast.LENGTH_LONG).show()
+
+    /** Something asked of the app aloud, other than where to go. */
+    private fun perform(act: Map<String, String>) {
+        val screens = carContext.getCarService(androidx.car.app.ScreenManager::class.java)
+        lifecycleScope.launch {
+            while (screens.stackSize == 0) delay(10)
+            when (val left = navigator.spoken(carContext, act)) {
+                Spoken.Done -> Unit
+                Spoken.Back -> if (screens.stackSize > 1) screens.pop()
+                Spoken.Follow -> {
+                    screens.popToRoot()
+                    view.recentre()
+                }
+                is Spoken.Words -> toast(left.text)
+                is Spoken.Which -> {
+                    screens.popToRoot()
+                    screens.push(
+                        VariantsScreen(carContext, left.report.group) { kind, _, brand ->
+                            navigator.watcher.report(kind, left.at, left.report.otherSide, brand)
+                            screens.popToRoot()
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    /** "Navigate to…" said to the car, or sent from another app; or a place looked for, or another thing asked. */
     private fun handle(intent: Intent) {
-        if (intent.action != CarContext.ACTION_NAVIGATE) return
-        val (point, words) = geoRequest(intent.data?.schemeSpecificPart?.let { "geo:$it" } ?: return)
+        val data = intent.data ?: return
+        spokenAct(data.toString())?.let { return perform(it) }
+        if (data.scheme != "geo") return
+        val looking = intent.action == Intent.ACTION_VIEW
+        if (!looking && intent.action != CarContext.ACTION_NAVIGATE) return
+        val (point, words) = geoRequest(data.schemeSpecificPart?.let { "geo:$it" } ?: return)
+        val asStop = "intent=add_a_stop" in data.schemeSpecificPart
         val screens = carContext.getCarService(androidx.car.app.ScreenManager::class.java)
         lifecycleScope.launch {
             // At the start of a session this comes before the first screen is up; the routes go on top of it.
             while (screens.stackSize == 0) delay(10)
+            if (looking && point == null) {
+                screens.popToRoot()
+                screens.push(SearchScreen(carContext, drive, words ?: return@launch))
+                return@launch
+            }
             try {
                 val place = point?.let { Place(words ?: carContext.getString(R.string.dropped_pin), "", it) }
                     ?: words?.let { PlaceApi.search(it, navigator.here?.let { at -> Point(at.lat, at.lon) } ?: Point(52.23, 21.01)) }
                         ?.firstOrNull()
-                    ?: return@launch
+                    ?: return@launch toast(carContext.getString(R.string.no_places))
+                if (asStop && navigator.driving) return@launch navigator.addStop(place)
                 navigator.plan(place, null)
                 screens.popToRoot()
                 screens.push(PreviewScreen(carContext, drive))
@@ -188,6 +244,7 @@ private class CarSession : Session(), DefaultLifecycleObserver {
                 throw cancelled
             } catch (failed: Exception) {
                 Log.w("unoMaps", "could not go there", failed)
+                toast(carContext.getString(R.string.server_unreachable))
             }
         }
     }
@@ -210,5 +267,5 @@ private class CarSession : Session(), DefaultLifecycleObserver {
     }
 }
 
-private fun uniffi.ferrostar.TripProgress.durationToNextManeuver(): Double =
+fun uniffi.ferrostar.TripProgress.durationToNextManeuver(): Double =
     if (distanceRemaining <= 0) 0.0 else durationRemaining * (distanceToNextManeuver / distanceRemaining).coerceIn(0.0, 1.0)

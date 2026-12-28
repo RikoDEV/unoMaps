@@ -63,6 +63,9 @@
     <string name="routing_failed">Nie można połączyć się z serwerem tras. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="avoid_tolls">Omijaj płatne</string>
     <string name="avoid_motorways">Omijaj autostrady</string>
+    <string name="avoid_ferries">Omijaj promy</string>
+    <string name="avoid_unpaved">Omijaj drogi nieutwardzone</string>
+    <string name="unpaved_anyway">Nie ma trasy bez dróg nieutwardzonych</string>
     <string name="roundabout_exit">Rondo, zjazd %1$d</string>
     <string name="resume_title">Kontynuować trasę?</string>
     <string name="resume">Jedź dalej</string>
@@ -101,6 +104,7 @@
     <string name="other_routes">Inne trasy</string>
     <string name="fastest">Najszybsza</string>
     <string name="slower">%1$s dłużej</string>
+    <string name="compass">Obróć mapę na północ</string>
     <string name="recentre">Wyśrodkuj</string>
     <string name="via">przez %1$s</string>
     <string name="traffic_title">Ruch</string>
@@ -243,7 +247,7 @@
     <string name="settings_volume">Głośność</string>
     <string name="speeding_sound">Przy przekroczeniu prędkości</string>
     <string name="auto_drive_note">Po otwarciu od razu przechodź w tryb jazdy</string>
-    <string name="bubble_note">Prędkość i zgłoszenia, gdy otwarta jest inna aplikacja, poza trasą</string>
+    <string name="bubble_note">Prędkość i zgłoszenia, gdy otwarta jest inna aplikacja, poza trasą. Przeciągnij w dół, aby ukryć</string>
     <string name="map_view">Widok</string>
     <string name="summary_general">Tryb jazdy, auto, pływający przycisk</string>
     <string name="summary_map">Motyw, styl mapy, budynki</string>
@@ -288,6 +292,9 @@
     <string name="car_nearby">W pobliżu</string>
     <string name="car_around">Wokół Ciebie</string>
     <string name="car_police_opposite">Policja, druga strona</string>
+    <string name="car_hide">Ukryj</string>
+    <string name="car_cannot">unoMaps tego nie potrafi.</string>
+    <string name="car_no_drive">Nie jedziesz teraz żadną trasą.</string>
     <plurals name="thanks_mine">
         <item quantity="one">Twoje zgłoszenie pomogło %d kierowcy</item>
         <item quantity="few">Twoje zgłoszenie pomogło %d kierowcom</item>
@@ -415,7 +422,7 @@
     <string name="abroad_off">Poza Polską ostrzeżenia o policji i fotoradarach są wyłączone</string>
     <string name="privacy_title">Polityka prywatności</string>
     <string name="privacy_note">Co opuszcza telefon i kto to dostaje</string>
-    <string name="privacy_updated">Ostatnia zmiana: 13 grudnia 2026</string>
+    <string name="privacy_updated">Ostatnia zmiana: 26 grudnia 2026</string>
     <string name="privacy_short">W skrócie</string>
     <string name="privacy_short_text">Nie ma kont, reklam ani analityki. Aplikacja z mapami nie działa jednak bez serwerów: aby narysować mapę, wyznaczyć trasę, wyszukać lub pokazać zgłoszenia, telefon wysyła im dane, w tym Twoje położenie.</string>
     <string name="privacy_now">Twój adres internetowy</string>
@@ -428,7 +435,7 @@
     <string name="privacy_drive">Jazda</string>
     <string name="privacy_drive_text">Obszary mapy wokół Ciebie (każdy ok. 250 km²), aby pobrać zgłoszenia, kamery, ruch, ograniczenia dla ciężarówek i zgłoszone loty dronów. Bez trasy także ostatnie pozycje, aby rozpoznać drogę, i krótkie zapytania o to, co jest przed Tobą. W pobranym obszarze telefon odpowiada na nie sam. Raz na minutę podczas jazdy telefon zaznacza też, w którym obszarze jest, bez żadnego identyfikatora, aby policzyć kierowców w pobliżu; znacznik znika po 3 minutach.</string>
     <string name="privacy_search">Wyszukiwanie i miejsca</string>
-    <string name="privacy_search_text">Wpisany tekst i pozycja zaokrąglona do ok. 1 km. Po długim naciśnięciu mapy lub pytaniu o okolicę: dokładnie ten punkt albo ten obszar. Podczas nawigacji lub dodawania przystanku: linia trasy przed Tobą, aby znaleźć na niej stacje paliw, MOP-y, bramki opłat i inne miejsca.</string>
+    <string name="privacy_search_text">Wpisany tekst i pozycja zaokrąglona do ok. 1 km. Po długim naciśnięciu mapy lub pytaniu o okolicę: dokładnie ten punkt albo ten obszar. Podczas nawigacji lub dodawania przystanku: linia trasy przed Tobą, aby znaleźć na niej stacje paliw, MOP-y, bramki opłat i inne miejsca. Gdy szukasz głosem, słucha aplikacja mowy w Twoim telefonie, która może wysłać nagranie do swojego producenta, np. Google; unoMaps dostaje tylko słowa.</string>
     <string name="privacy_reports">Zgłoszenia i głosy</string>
     <string name="privacy_reports_text">Co zgłaszasz, miejsce, kierunek, kod nazwy drogi, dokładność GPS i czas, podpisane jednorazowym kluczem, bez imienia. Widzą to inni kierowcy, a dane są kopiowane na inne serwery unoMaps, które mogą prowadzić inne osoby. Później aplikacja pyta, czy Twoje zgłoszenia i polubienia potwierdzono, więc serwer wie, że ten telefon się nimi interesuje. Po włączeniu tej opcji zgłaszany jest też przejazd obok niepotwierdzonego zgłoszenia bez odpowiedzi.</string>
     <string name="privacy_speed">Udostępnianie prędkości (włączone, dopóki go nie wyłączysz)</string>
@@ -496,6 +503,8 @@
     <string name="say_weight">Czytaj ograniczenia masy</string>
     <string name="add_stop">Dodaj przystanek</string>
     <string name="remove_stop">Usuń przystanek %1$s</string>
+    <string name="speak_search">Szukaj głosem</string>
+    <string name="speak_cannot">Ten telefon nie rozpoznaje mowy</string>
     <string name="search_stop">Szukaj przystanku</string>
     <string name="nothing_along">Nic takiego przy trasie</string>
     <string name="in_distance">za %1$s</string>

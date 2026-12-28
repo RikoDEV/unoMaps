@@ -31,6 +31,28 @@ class GuidanceTest {
     }
 
     @Test
+    fun keepsOffFerriesAndUnpavedRoadsUntilThereIsNoOtherWay() {
+        val truck = JSONObject().put("height", 4.0)
+        val asked = routeOptions("pl", false, false, avoidFerries = true, avoidUnpaved = true, truck = truck)
+        val costs = JSONObject(asked).getJSONObject("costing_options").getJSONObject("truck")
+        assertEquals(0, costs.getInt("use_ferry"))
+        assertTrue(costs.getBoolean("exclude_unpaved"))
+        val eased = JSONObject(withUnpaved(asked)!!).getJSONObject("costing_options").getJSONObject("truck")
+        assertFalse(eased.has("exclude_unpaved"))
+        assertEquals(0, eased.getInt("use_ferry"))
+        assertEquals(4.0, eased.getDouble("height"), 0.0)
+        assertNull(withUnpaved(routeOptions("pl", true, true, avoidFerries = true)))
+    }
+
+    @Test
+    fun asksForOtherRoutesAtATimeThatStandsStill() {
+        val sent = JSONObject(leavingAt(routeOptions("pl", false, false), java.time.LocalDateTime.of(2026, 1, 2, 3, 4, 59)))
+        assertEquals(2, sent.getInt("alternates"))
+        assertEquals(3, sent.getJSONObject("date_time").getInt("type"))
+        assertEquals("2026-01-02T03:04", sent.getJSONObject("date_time").getString("value"))
+    }
+
+    @Test
     fun forgetsOldDrives() {
         val hour = 3_600_000L
         assertTrue(resumable(savedAt = 10 * hour, now = 11 * hour))

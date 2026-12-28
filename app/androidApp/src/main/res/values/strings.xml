@@ -63,6 +63,9 @@
     <string name="routing_failed">Could not reach the routing server. Check the connection and try again.</string>
     <string name="avoid_tolls">Avoid tolls</string>
     <string name="avoid_motorways">Avoid motorways</string>
+    <string name="avoid_ferries">Avoid ferries</string>
+    <string name="avoid_unpaved">Avoid unpaved roads</string>
+    <string name="unpaved_anyway">There is no route without unpaved roads</string>
     <string name="roundabout_exit">Roundabout, exit %1$d</string>
     <string name="resume_title">Continue your drive?</string>
     <string name="resume">Resume</string>
@@ -101,6 +104,7 @@
     <string name="other_routes">Other routes</string>
     <string name="fastest">Fastest</string>
     <string name="slower">%1$s slower</string>
+    <string name="compass">Turn the map to north</string>
     <string name="recentre">Re-centre</string>
     <string name="via">via %1$s</string>
     <string name="traffic_title">Traffic</string>
@@ -254,7 +258,7 @@
     <string name="settings_volume">Volume</string>
     <string name="speeding_sound">When speeding</string>
     <string name="auto_drive_note">Open the app straight into driving mode</string>
-    <string name="bubble_note">Speed and reports while another app is open, except on a route</string>
+    <string name="bubble_note">Speed and reports while another app is open, except on a route. Drag it down to hide it</string>
     <string name="map_view">View</string>
     <string name="summary_general">Drive mode, car, floating button</string>
     <string name="summary_map">Theme, map style, buildings</string>
@@ -299,6 +303,9 @@
     <string name="car_nearby">Nearby</string>
     <string name="car_around">Around you</string>
     <string name="car_police_opposite">Police, other side</string>
+    <string name="car_hide">Hide</string>
+    <string name="car_cannot">unoMaps cannot do that.</string>
+    <string name="car_no_drive">No route is being driven.</string>
     <plurals name="thanks_mine">
         <item quantity="one">Your report helped %d driver</item>
         <item quantity="other">Your report helped %d drivers</item>
@@ -410,7 +417,7 @@
     <string name="abroad_off">Police and camera warnings are off outside Poland</string>
     <string name="privacy_title">Privacy policy</string>
     <string name="privacy_note">What leaves your phone, and who receives it</string>
-    <string name="privacy_updated">Last updated 13 December 2026</string>
+    <string name="privacy_updated">Last updated 26 December 2026</string>
     <string name="privacy_short">In short</string>
     <string name="privacy_short_text">There are no accounts, advertising or analytics. But a map app cannot work without servers: to draw the map, plan a route, search or show reports, your phone sends them data, including where you are.</string>
     <string name="privacy_now">Your internet address</string>
@@ -423,7 +430,7 @@
     <string name="privacy_drive">Driving</string>
     <string name="privacy_drive_text">The map areas around you (each about 250 km²), to fetch reports, cameras, traffic, truck limits and declared drone flights. Without a route, also your latest positions, to tell which road you are on, and short route questions about what is ahead. In a downloaded area the phone answers these itself. Once a minute while driving, the phone also marks which area it is in, with no identifier, so that drivers nearby can be counted; the mark is forgotten after 3 minutes.</string>
     <string name="privacy_search">Search and places</string>
-    <string name="privacy_search_text">What you type, with your position rounded to about 1 km. When you long-press the map or ask what is nearby: that exact point or the area. While you are navigating or adding a stop, the line of your route ahead, to find filling stations, rest areas, toll gates and other places on it.</string>
+    <string name="privacy_search_text">What you type, with your position rounded to about 1 km. When you long-press the map or ask what is nearby: that exact point or the area. While you are navigating or adding a stop, the line of your route ahead, to find filling stations, rest areas, toll gates and other places on it. If you search by voice, your phone\'s own speech app listens and may send what you say to its maker, such as Google; unoMaps gets only the words.</string>
     <string name="privacy_reports">Reports and votes</string>
     <string name="privacy_reports_text">What you report, the place, direction, a code for the road name, GPS accuracy and time, signed with a one-time key and no name. Other drivers see it, and it is copied to other unoMaps servers, which may be run by others. Later the app asks whether your reports and likes were confirmed, which tells the server this phone is interested in them. If you switch it on, going past an unconfirmed report without answering is told too.</string>
     <string name="privacy_speed">Speed sharing (on unless you turn it off)</string>
@@ -489,6 +496,8 @@
     <string name="say_weight">Read out weight limits</string>
     <string name="add_stop">Add stop</string>
     <string name="remove_stop">Remove stop %1$s</string>
+    <string name="speak_search">Search by voice</string>
+    <string name="speak_cannot">This phone cannot listen for speech</string>
     <string name="search_stop">Search for a stop</string>
     <string name="nothing_along">Nothing of this kind along the route</string>
     <string name="in_distance">in %1$s</string>

@@ -71,9 +71,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun polish(): Boolean = LocalConfiguration.current.locales[0].language == "pl"
 
-/** The search field over a map, which opens the search. */
+/** The search field over a map, which opens the search. While it is empty it can be spoken to. */
 @Composable
-fun SearchBar(words: String, hint: Int, onClick: () -> Unit, trailing: @Composable () -> Unit = {}) {
+fun SearchBar(words: String, hint: Int, onClick: () -> Unit, onWords: (String) -> Unit, trailing: @Composable () -> Unit = {}) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(56.dp).shadow(6.dp, CircleShape),
@@ -84,12 +84,13 @@ fun SearchBar(words: String, hint: Int, onClick: () -> Unit, trailing: @Composab
             Icon(painterResource(R.drawable.ic_search), null)
             Text(
                 words.ifEmpty { stringResource(hint) },
-                Modifier.weight(1f).padding(horizontal = 16.dp),
+                Modifier.weight(1f).padding(start = 12.dp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (words.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurface,
             )
+            if (words.isEmpty()) SpeakButton(hint, onWords = onWords)
             trailing()
         }
     }
@@ -148,8 +149,9 @@ fun SearchPage(model: MapViewModel, near: Point, from: Point?, hint: Int, onPlac
                         Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
                     }
                 },
-                trailingIcon = if (typed.isEmpty()) null else {
-                    {
+                trailingIcon = {
+                    if (typed.isEmpty()) SpeakButton(hint, onPress = { keyboard?.hide() }, onWords = ::submit)
+                    else {
                         IconButton(onClick = { model.type("", near) }, shapes = IconButtonDefaults.shapes()) {
                             Icon(painterResource(R.drawable.ic_close), stringResource(R.string.clear))
                         }

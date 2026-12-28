@@ -31,6 +31,29 @@ fun heading(from: Point, to: Point): Double {
     return (Math.toDegrees(kotlin.math.atan2(east, to.lat - from.lat)) + 360) % 360
 }
 
+/**
+ * What to ask the road by: the way come, or before there is one, the only point there is. The server takes no fewer
+ * than two, but the same one twice will do, and from a car on the move one behind it tells the direction.
+ */
+fun asking(trail: List<Point>, bearing: Double?): List<Point> {
+    val only = trail.singleOrNull() ?: return trail
+    if (bearing == null) return listOf(only, only)
+    val back = Math.toRadians(bearing + 180)
+    val lat = only.lat + 15 * kotlin.math.cos(back) / 111_195
+    val lon = only.lon + 15 * kotlin.math.sin(back) / (111_195 * kotlin.math.cos(Math.toRadians(only.lat)))
+    return listOf(Point(lat, lon), only)
+}
+
+/** Further from the line of the known road than positions commonly stray: the car has turned off it. */
+private const val TURNED_OFF = 12.0
+
+/**
+ * Metres to drive before asking about the road again. Along a known road its limit seldom changes; off its line, or
+ * with no road known, each new point may tell.
+ */
+fun askEvery(known: Matched?, point: Point): Double =
+    if (known == null || snapToRoad(point, known.line, TURNED_OFF) === point) 8.0 else 30.0
+
 fun matchRequest(trail: List<Point>): String = JSONObject()
     .put("shape", JSONArray(trail.map { JSONObject().put("lat", it.lat).put("lon", it.lon) }))
     .put("costing", "auto")
@@ -59,7 +82,7 @@ fun parseMatch(response: String): Matched? {
     return Matched(
         // A road without a limit says "unlimited" or nothing at all.
         edge.optInt("speed_limit").takeIf { it in 1..200 },
-        Road(edge.optString("road_class"), edge.optInt("density"), edge.optString("use"), edge.optInt("lane_count")),
+        roadOf(edge),
         edge.optJSONArray("names")?.optString(0)?.takeIf { it.isNotBlank() },
         json.optString("shape").takeIf { it.isNotEmpty() }?.let(::decodePolyline).orEmpty(),
         edge.optLong("way_id").takeIf { it > 0 },

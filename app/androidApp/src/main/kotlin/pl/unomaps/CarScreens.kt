@@ -25,6 +25,7 @@ import androidx.car.app.model.DistanceSpan
 import androidx.car.app.model.DurationSpan
 import androidx.car.app.model.GridItem
 import androidx.car.app.model.GridTemplate
+import androidx.car.app.model.Header
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
@@ -33,7 +34,9 @@ import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.SectionedItemList
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.Maneuver
+import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.car.app.navigation.model.PlaceListNavigationTemplate
 import androidx.car.app.navigation.model.RoutePreviewNavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.navigation.model.Step
@@ -49,10 +52,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import uniffi.ferrostar.ManeuverType
 import uniffi.ferrostar.Route
 import uniffi.ferrostar.TripState
+import uniffi.ferrostar.VisualInstructionContent
 import uniffi.unomaps_core.CarBrand
 import uniffi.unomaps_core.Kind
+import uniffi.unomaps_core.Spot
 
 /** What the screens of one car session share. */
 class CarDrive(val navigator: Navigator, val view: CarView) {
@@ -62,7 +68,7 @@ class CarDrive(val navigator: Navigator, val view: CarView) {
 
 private fun CarContext.icon(resource: Int) = CarIcon.Builder(IconCompat.createWithResource(this, resource)).build()
 
-private fun CarContext.action(resource: Int, onClick: () -> Unit) =
+fun CarContext.action(resource: Int, onClick: () -> Unit) =
     Action.Builder().setIcon(icon(resource)).setOnClickListener(onClick).build()
 
 fun CarContext.located() =
@@ -83,14 +89,49 @@ fun estimate(metres: Double, seconds: Double): TravelEstimate = TravelEstimate.B
     DateTimeWithZone.create(System.currentTimeMillis() + (seconds * 1000).toLong(), TimeZone.getDefault()),
 ).setRemainingTimeSeconds(seconds.toLong()).build()
 
+private fun maneuver(next: VisualInstructionContent, exit: Int?): Maneuver {
+    val type = maneuverType(next.maneuverType, next.maneuverModifier, exit)
+    val maneuver = Maneuver.Builder(type).setIcon(turnIcon(turnAngle(next.maneuverModifier?.name)))
+    if (type == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW) exit?.let(maneuver::setRoundaboutExitNumber)
+    return maneuver.build()
+}
+
+/** How soon after a turn the one behind it has to come to be shown with it, in metres. */
+private const val SOON = 400.0
+
+/** The manoeuvre after the next, where it follows so closely that the driver has to be ready for it. */
+private fun stepAfter(trip: TripState.Navigating): Step? {
+    if (trip.visualInstruction?.primaryContent?.maneuverType == ManeuverType.ARRIVE) return null
+    val between = trip.remainingSteps.getOrNull(1)?.takeIf { it.distance <= SOON } ?: return null
+    val then = between.visualInstructions.firstOrNull()?.primaryContent ?: return null
+    return Step.Builder(then.text)
+        .setManeuver(maneuver(then, trip.remainingSteps.getOrNull(2)?.roundaboutExitNumber?.toInt()))
+        .build()
+}
+
+/** The turn banner and the time of arrival, on the main screen and on the cluster alike. */
+fun NavigationTemplate.Builder.guidance(context: Context, navigator: Navigator) = apply {
+    val trip = navigator.state.tripState as? TripState.Navigating
+    if (!navigator.driving || trip == null) return@apply
+    if (navigator.rerouting) {
+        setNavigationInfo(RoutingInfo.Builder().setLoading(true).build())
+        return@apply
+    }
+    carStep(context, navigator)?.let { step ->
+        val info = RoutingInfo.Builder().setCurrentStep(step, carDistance(trip.progress.distanceToNextManeuver))
+        stepAfter(trip)?.let(info::setNextStep)
+        setNavigationInfo(info.build())
+    }
+    setDestinationTravelEstimate(
+        estimate(trip.progress.distanceRemaining, trip.progress.durationRemaining + navigator.routeWatch.delayAhead),
+    )
+}
+
 /** The next manoeuvre as the car shows it, or null before the router has given one. */
 fun carStep(context: Context, navigator: Navigator): Step? {
     val trip = navigator.state.tripState as? TripState.Navigating ?: return null
     val next = trip.visualInstruction?.primaryContent ?: return null
     val exit = trip.remainingSteps.getOrNull(1)?.roundaboutExitNumber?.toInt()
-    val type = maneuverType(next.maneuverType, next.maneuverModifier, exit)
-    val maneuver = Maneuver.Builder(type).setIcon(turnIcon(turnAngle(next.maneuverModifier?.name)))
-    if (type == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW) exit?.let(maneuver::setRoundaboutExitNumber)
     val turn = navigator.turn
     val away = trip.progress.distanceToNextManeuver
     val due = turn != null && away <= laneDistance(turn, navigator.speed)
@@ -99,7 +140,7 @@ fun carStep(context: Context, navigator: Navigator): Step? {
     val sign = listOfNotNull(turn?.exit?.takeIf { due }?.let { context.getString(R.string.exit_number, it) },
         turn?.roads?.takeIf { due }, turn?.places?.takeIf { due }).joinToString(" · ")
     return Step.Builder(listOf(next.text, sign).filter { it.isNotBlank() }.joinToString("\n"))
-        .setManeuver(maneuver.build())
+        .setManeuver(maneuver(next, exit))
         .apply {
             if (lanes.isNotEmpty()) {
                 lanes.forEach { addLane(carLane(it)) }
@@ -115,7 +156,6 @@ class DriveScreen(car: CarContext, private val drive: CarDrive) : Screen(car) {
 
     override fun onGetTemplate(): Template {
         if (!carContext.located()) return askForLocation()
-        val trip = navigator.state.tripState as? TripState.Navigating
         val watcher = navigator.watcher
         val warned = watcher.warning?.spot
         val actions = mutableListOf<Action>()
@@ -125,8 +165,12 @@ class DriveScreen(car: CarContext, private val drive: CarDrive) : Screen(car) {
             val at = watcher.current()
             if (at == null) toast(R.string.report_no_gps) else screenManager.push(ReportScreen(carContext, drive, at))
         }
+        fun named(label: Int, act: () -> Unit) =
+            Action.Builder().setTitle(carContext.getString(label)).setOnClickListener(act).build()
         if (warned != null) {
             actions += report
+            // What a swipe does on the phone.
+            actions += named(R.string.car_hide) { watcher.skip(warned) }
         } else {
             if (!navigator.driving) {
                 actions += carContext.action(R.drawable.ic_search) { screenManager.push(SearchScreen(carContext, drive)) }
@@ -154,19 +198,7 @@ class DriveScreen(car: CarContext, private val drive: CarDrive) : Screen(car) {
                     .build(),
             )
         }
-        if (navigator.driving && trip != null) {
-            carStep(carContext, navigator)?.let { step ->
-                template.setNavigationInfo(
-                    RoutingInfo.Builder().setCurrentStep(step, carDistance(trip.progress.distanceToNextManeuver)).build(),
-                )
-            }
-            template.setDestinationTravelEstimate(
-                estimate(
-                    trip.progress.distanceRemaining, trip.progress.durationRemaining + navigator.routeWatch.delayAhead,
-                ),
-            )
-        }
-        return template.build()
+        return template.guidance(carContext, navigator).build()
     }
 
     private fun toast(text: Int) = CarToast.makeText(carContext, carContext.getString(text), CarToast.LENGTH_SHORT).show()
@@ -219,10 +251,15 @@ private fun Screen.placeRow(drive: CarDrive, place: Place, from: Point): Row {
     return Row.Builder().setTitle(place.name).addText(detail).setOnClickListener { goTo(drive, place) }.build()
 }
 
-class SearchScreen(car: CarContext, private val drive: CarDrive) : Screen(car) {
+/** `words` are looked for at once: they were said, not typed. */
+class SearchScreen(car: CarContext, private val drive: CarDrive, private val words: String? = null) : Screen(car) {
     private var results = emptyList<Place>()
     private var loading = false
     private var job: Job? = null
+
+    init {
+        words?.let { search(it, 0) }
+    }
 
     private fun search(typed: String, wait: Long) {
         job?.cancel()
@@ -250,6 +287,7 @@ class SearchScreen(car: CarContext, private val drive: CarDrive) : Screen(car) {
             override fun onSearchTextChanged(searchText: String) = search(searchText, 600)
             override fun onSearchSubmitted(searchText: String) = search(searchText, 0)
         }).setHeaderAction(Action.BACK).setSearchHint(carContext.getString(R.string.search_hint))
+        words?.let { template.setInitialSearchText(it).setShowKeyboardByDefault(false) }
         if (loading) return template.setLoading(true).build()
         val from = carContext.position(drive.navigator)
         val items = ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.no_places))
@@ -355,7 +393,20 @@ class PreviewScreen(car: CarContext, private val drive: CarDrive) : Screen(car) 
         return Row.Builder().setTitle(name ?: navigator.destination?.name ?: " ").addText(text).build()
     }
 
-    @Suppress("DEPRECATION")
+    private fun setOff() {
+        navigator.start(drive.autoDrive)
+        drive.view.recentre()
+        screenManager.popToRoot()
+    }
+
+    private fun offered(routes: List<Route>): ItemList {
+        val items = ItemList.Builder()
+        routes.forEach { items.addItem(row(it)) }
+        items.setSelectedIndex(navigator.chosen.coerceIn(0, routes.lastIndex))
+        items.setOnSelectedListener { navigator.choose(it) }
+        return items.build()
+    }
+
     override fun onGetTemplate(): Template {
         val title = navigator.destination?.name ?: carContext.getString(R.string.drive_mode)
         val routes = navigator.routes.take(3)
@@ -363,20 +414,31 @@ class PreviewScreen(car: CarContext, private val drive: CarDrive) : Screen(car) 
             return MessageTemplate.Builder(carContext.getString(navigator.failed ?: R.string.no_route))
                 .setTitle(title).setHeaderAction(Action.BACK).build()
         }
+        return if (carContext.carAppApiLevel >= 7) besideMap(title, routes) else preview(title, routes)
+    }
+
+    private fun besideMap(title: String, routes: List<Route>): Template {
+        val list = ListTemplate.Builder()
+            .setHeader(Header.Builder().setTitle(title).setStartHeaderAction(Action.BACK).build())
+        val template = MapWithContentTemplate.Builder()
+        if (routes.isEmpty()) return template.setContentTemplate(list.setLoading(true).build()).build()
+        // Over the map: the list's own button would lie on the mark of the route chosen.
+        val start = Action.Builder().setTitle(carContext.getString(R.string.start))
+            .setIcon(carContext.icon(R.drawable.ic_navigation)).setBackgroundColor(CarColor.PRIMARY)
+            .setFlags(Action.FLAG_PRIMARY).setOnClickListener(::setOff).build()
+        return template.setContentTemplate(list.setSingleList(offered(routes)).build())
+            .setActionStrip(ActionStrip.Builder().addAction(start).build()).build()
+    }
+
+    /** For cars that do not know the template above. */
+    @Suppress("DEPRECATION")
+    private fun preview(title: String, routes: List<Route>): Template {
         val template = RoutePreviewNavigationTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK)
         if (routes.isEmpty()) return template.setLoading(true).build()
-        val items = ItemList.Builder()
-        routes.forEach { items.addItem(row(it)) }
-        items.setSelectedIndex(navigator.chosen.coerceIn(0, routes.lastIndex))
-        items.setOnSelectedListener { navigator.choose(it) }
         return template
-            .setItemList(items.build())
+            .setItemList(offered(routes))
             .setNavigateAction(
-                Action.Builder().setTitle(carContext.getString(R.string.start)).setOnClickListener {
-                    navigator.start(drive.autoDrive)
-                    drive.view.recentre()
-                    screenManager.popToRoot()
-                }.build(),
+                Action.Builder().setTitle(carContext.getString(R.string.start)).setOnClickListener(::setOff).build(),
             )
             .build()
     }
@@ -471,6 +533,33 @@ class BrandScreen(car: CarContext, private val send: (Kind, Boolean, CarBrand?) 
         },
     )
 }
+
+/** Whether there is a turn to look out for in the next moments. */
+fun Navigator.turnClose(): Boolean =
+    driving && ((state.tripState as? TripState.Navigating)?.progress?.distanceToNextManeuver ?: 0.0) < SOON
+
+/**
+ * "Still there?" in cars that have no alerts: a panel beside the map, which goes by itself with the question. Not
+ * buttons on the map, as the car hides those while the driver leaves the screen alone.
+ */
+class AskScreen(car: CarContext, private val watcher: Watcher, private val spot: Spot) : Screen(car) {
+    // What replaces it is only for newer cars, and those have alerts.
+    @Suppress("DEPRECATION")
+    override fun onGetTemplate(): Template {
+        fun answer(label: Int, glyph: Int, there: Boolean) = Row.Builder().setTitle(carContext.getString(label))
+            .setImage(carContext.icon(glyph), Row.IMAGE_TYPE_ICON).setBrowsable(true)
+            .setOnClickListener { if (watcher.ask?.id == spot.id) watcher.answer(there) }.build()
+        val answers = ItemList.Builder()
+            .addItem(answer(R.string.there_yes, R.drawable.ic_thumb_up, true))
+            .addItem(answer(R.string.there_gone, R.drawable.ic_thumb_down, false)).build()
+        return PlaceListNavigationTemplate.Builder()
+            .setTitle("${carContext.getString(R.string.still_there)} ${spotName(carContext, spot)}")
+            .setHeaderAction(Action.BACK).setItemList(answers).build()
+    }
+}
+
+/** Whether this car can ask "still there?" over the map; where not, [AskScreen] does. */
+fun CarContext.asks() = carAppApiLevel >= 5
 
 /** The text shown in the car when asking whether a report is still there. */
 fun CarContext.askTitle(): CarText = CarText.create(getString(R.string.still_there))
