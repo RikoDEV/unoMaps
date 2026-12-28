@@ -22,6 +22,13 @@ struct Args {
     /// The importer's output, read again whenever the file changes.
     #[arg(long, env = "UNOMAPS_CAMERAS")]
     cameras: Option<PathBuf>,
+    /// With `--cameras` and `--valhalla`: the Overpass server asked once a day for cameras and sections as they are now,
+    /// or `off`. It must know areas, which one of your own may not.
+    #[arg(long, env = "UNOMAPS_CAMERAS_OVERPASS", default_value = "https://overpass-api.de/api/interpreter")]
+    cameras_overpass: String,
+    /// The country of those cameras, as two capital letters.
+    #[arg(long, env = "UNOMAPS_COUNTRY", default_value = "PL")]
+    country: String,
     /// Lorry limits, from `unomaps-importer --restrictions`.
     #[arg(long, env = "UNOMAPS_RESTRICTIONS")]
     restrictions: Option<PathBuf>,
@@ -109,6 +116,8 @@ async fn main() -> anyhow::Result<()> {
         peers: args.peers,
         data: Some(args.data),
         cameras: args.cameras,
+        cameras_overpass: Some(args.cameras_overpass).filter(|url| !url.is_empty() && url != "off"),
+        country: args.country,
         restrictions: args.restrictions,
         route_tiles: args.route_tiles,
         places: args.places,

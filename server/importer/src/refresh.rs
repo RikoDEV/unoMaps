@@ -1,15 +1,13 @@
-//! Cameras and sections as OpenStreetMap has them now, from an Overpass server, in place of those in the node's file.
+//! Cameras and sections as OpenStreetMap has them now, from an Overpass server, without an extract.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::time::Duration;
 
 use serde_json::Value;
 use unomaps_core::cameras::Cameras;
 
-use crate::{Enforcement, Found, Tagged, build, neighbours, relative, summary};
+use crate::{Enforcement, Found, Tagged, build, neighbours, relative};
 
-const OVERPASS: &str = "https://overpass-api.de/api/interpreter";
 const LARGEST_ANSWER: u64 = 64 * 1024 * 1024;
 
 /// Everything in the country that `Found` needs. Ways are asked for only where a camera's direction is relative to one.
@@ -70,44 +68,38 @@ fn read(answer: &Value) -> anyhow::Result<Found> {
 }
 
 /// Refuses a list without most of what was there before: the router was down, or it is another country's.
-fn plausible(before: &Cameras, after: &Cameras) -> anyhow::Result<()> {
+pub fn plausible(before: &Cameras, after: &Cameras) -> anyhow::Result<()> {
     fn most_kept<'a>(what: &str, before: impl Iterator<Item = &'a String>, after: impl Iterator<Item = &'a String>) -> anyhow::Result<()> {
         let after: HashSet<&String> = after.collect();
         let before: Vec<&String> = before.collect();
         let kept = before.iter().filter(|id| after.contains(**id)).count();
-        anyhow::ensure!(kept * 2 >= before.len(), "only {kept} of {} {what} are left; keeping the old file", before.len());
+        anyhow::ensure!(kept * 2 >= before.len(), "only {kept} of {} {what} are left; keeping the old list", before.len());
         Ok(())
     }
     most_kept("cameras", before.cameras.iter().map(|c| &c.id), after.cameras.iter().map(|c| &c.id))?;
     most_kept("sections", before.sections.iter().map(|s| &s.id), after.sections.iter().map(|s| &s.id))
 }
 
-pub fn run(file: &Path, router: &str) -> anyhow::Result<()> {
-    let setting = |name, usual: &str| std::env::var(name).ok().filter(|v| !v.is_empty()).unwrap_or(usual.to_string());
-    let country = setting("MAP_COUNTRY", "PL");
+/// The cameras and sections of a country as they are now, and how many sections had to be left out. `overpass` must be a
+/// server that knows areas. Blocks, for minutes.
+pub fn latest(overpass: &str, country: &str, router: &str, before: &Cameras) -> anyhow::Result<(Cameras, usize)> {
     anyhow::ensure!(
         country.len() == 2 && country.bytes().all(|b| b.is_ascii_uppercase()),
-        "MAP_COUNTRY is two capital letters, as PL"
+        "the country is two capital letters, as PL"
     );
-    let before: Cameras = serde_json::from_slice(&std::fs::read(file)?)?;
-    let answer: Value = ureq::post(setting("CAMERAS_OVERPASS_URL", OVERPASS))
+    let answer: Value = ureq::post(overpass)
         .config()
         .timeout_global(Some(Duration::from_secs(300)))
         .build()
-        .header("User-Agent", concat!("unomaps-importer/", env!("CARGO_PKG_VERSION")))
-        .send_form([("data", question(&country))])?
+        .header("User-Agent", "maps-node")
+        .send_form([("data", question(country))])?
         .body_mut()
         .with_config()
         .limit(LARGEST_ANSWER)
         .read_json()?;
     let (after, failed) = build(&read(&answer)?, Some(router));
-    plausible(&before, &after)?;
-    // Beside the file and then over it, so that the node never reads half of one.
-    let part = file.with_extension("json.part");
-    std::fs::write(&part, serde_json::to_vec(&after)?)?;
-    std::fs::rename(&part, file)?;
-    summary(&after, failed);
-    Ok(())
+    plausible(before, &after)?;
+    Ok((after, failed))
 }
 
 #[cfg(test)]

@@ -87,17 +87,6 @@ services:
       traefik.http.routers.unomaps-node.tls.certresolver: *certresolver
       traefik.http.services.unomaps-node.loadbalancer.server.port: "8787"
 
-  # Asks OpenStreetMap once a day for the cameras and average-speed sections as they are now.
-  cameras:
-    <<: *server
-    networks: [default]
-    # The volume belongs to root.
-    user: root
-    command: [refresh-cameras, "http://valhalla:8002"]
-    depends_on:
-      valhalla: { condition: service_healthy }
-    volumes: ["map:/map"]
-
   valhalla:
     <<: *router
     restart: unless-stopped
