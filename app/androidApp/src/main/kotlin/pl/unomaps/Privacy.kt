@@ -115,6 +115,7 @@ fun PrivacyPage(community: Community) {
     Group(R.string.privacy_others) {
         row { InfoRow(it, "OpenFreeMap", stringResource(R.string.privacy_tiles_text), R.drawable.ic_s_globe) }
         says(R.string.privacy_places, R.string.privacy_places_text, R.drawable.ic_s_globe)
+        says(R.string.privacy_wiki, R.string.privacy_wiki_text, R.drawable.ic_info)
         says(R.string.privacy_voice, R.string.privacy_voice_text, R.drawable.ic_s_speaker)
         says(R.string.privacy_custom, R.string.privacy_custom_text, R.drawable.ic_server)
         says(R.string.privacy_plugins, R.string.privacy_plugins_text, R.drawable.ic_s_globe)

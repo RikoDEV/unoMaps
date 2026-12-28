@@ -1,5 +1,5 @@
-//! Route, map matching, search, nearby places, reviews, Wikipedia and charging stations on a phone's behalf, so that the
-//! services behind them see the node and never the phone. Sealed through a relay, the node in turn sees the question but
+//! Route, map matching, search, nearby places, reviews, Wikipedia, photos and charging stations on a phone's behalf, so
+//! that the services behind them see the node and never the phone. Sealed through a relay, the node in turn sees the question but
 //! not who asked. Nothing of a question or an answer is written down or logged; answers are held in memory for a while
 //! (see `answers`), so that a service is not asked twice what it has just said.
 
@@ -113,6 +113,10 @@ pub fn router(node: Arc<Node>) -> Router {
             let (_, bytes) = p.kept(answers::WIKIPEDIA, p.http.get(url)).await?;
             Ok::<_, StatusCode>(([(header::CONTENT_TYPE, "application/octet-stream")], bytes))
         }))
+        // `of` as OpenStreetMap writes it: `File:Zamek.jpg` of Wikimedia Commons, or the place's Wikidata item, `Q42`.
+        .route("/v1/photo", routing::get(|State(p): State<Arc<Proxy>>, Query(q): Query<HashMap<String, String>>| async move {
+            p.photo(q.get("of").ok_or(StatusCode::BAD_REQUEST)?).await
+        }))
         .route("/v1/charging", routing::get(|State(p): State<Arc<Proxy>>, Query(q): Query<HashMap<String, String>>| async move {
             p.charging(q.get("at").map(String::as_str), q.get("near").map(String::as_str)).await
         }))
@@ -173,6 +177,57 @@ fn site(base: &str, lang: &str) -> Result<reqwest::Url, StatusCode> {
     reqwest::Url::parse(&base.replace("{lang}", lang)).map_err(|_| StatusCode::BAD_GATEWAY)
 }
 
+/// Wikipedia's sister `commons.wikimedia.org` or `www.wikidata.org`, asked the way all of them are.
+fn sister(base: &str, name: &str, query: &[(&str, &str)]) -> Result<reqwest::Url, StatusCode> {
+    let mut url = match base.contains("{lang}.wikipedia.org") {
+        true => reqwest::Url::parse(&format!("https://{name}")).map_err(|_| StatusCode::BAD_GATEWAY)?,
+        false => site(base, name)?,
+    };
+    url.path_segments_mut().map_err(|_| StatusCode::BAD_GATEWAY)?.pop_if_empty().extend(["w", "api.php"]);
+    url.query_pairs_mut().extend_pairs([("format", "json"), ("formatversion", "2")]).extend_pairs(query);
+    Ok(url)
+}
+
+/// The words of a scrap of HTML, as authors sign themselves on Commons.
+fn plain(html: &str) -> String {
+    let mut words = String::new();
+    let mut inside = false;
+    for c in html.chars() {
+        match c {
+            '<' => inside = true,
+            '>' if inside => {
+                inside = false;
+                words.push(' ');
+            }
+            _ if !inside => words.push(c),
+            _ => {}
+        }
+    }
+    for (code, letter) in [("&nbsp;", " "), ("&quot;", "\""), ("&#39;", "'"), ("&#039;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")] {
+        words = words.replace(code, letter);
+    }
+    words.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(100).collect()
+}
+
+/// The picture Wikidata has of an item: the one marked as best, else the first.
+fn pictured(claims: &serde_json::Value) -> Option<String> {
+    let all = claims["claims"]["P18"].as_array()?;
+    let best = all.iter().find(|claim| claim["rank"] == "preferred").or(all.first())?;
+    best["mainsnak"]["datavalue"]["value"].as_str().map(String::from)
+}
+
+/// Where a photo is, and whose: its licence asks for the author's name, so without a licence there is no photo.
+fn credited(answer: &serde_json::Value) -> Option<serde_json::Value> {
+    let info = &answer["query"]["pages"][0]["imageinfo"][0];
+    let about = |key: &str| info["extmetadata"][key]["value"].as_str().map(plain).filter(|s| !s.is_empty());
+    Some(serde_json::json!({
+        "url": info["thumburl"].as_str()?,
+        "page": info["descriptionurl"].as_str()?,
+        "author": about("Artist"),
+        "licence": about("LicenseShortName")?,
+    }))
+}
+
 /// The address to fetch a picture from, without the tracking that comes attached to it.
 fn picture(url: &str) -> Option<reqwest::Url> {
     let mut url = reqwest::Url::parse(url).ok().filter(|_| url.len() <= LONGEST_QUERY)?;
@@ -221,6 +276,38 @@ impl Proxy {
         let (_, body) = self.kept(answers::WIKIPEDIA, self.http.get(url)).await.ok()?;
         let answer: serde_json::Value = serde_json::from_slice(&body).ok()?;
         answer["query"]["pages"][0]["langlinks"][0]["title"].as_str().map(String::from)
+    }
+
+    /// A photo of a place, with its author and licence. The phone fetches it as it does Wikipedia's pictures.
+    async fn photo(&self, of: &str) -> Result<Passed, StatusCode> {
+        let base = self.node.config().wikipedia.as_ref().ok_or(StatusCode::NOT_IMPLEMENTED)?;
+        let ask = async |url| -> Result<serde_json::Value, StatusCode> {
+            let (_, body) = self.kept(answers::WIKIPEDIA, self.http.get(url)).await?;
+            serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_GATEWAY)
+        };
+        let item = of.strip_prefix('Q').is_some_and(|n| (1..=12).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()));
+        let file = if item {
+            let claims = ask(sister(base, "www.wikidata.org", &[("action", "wbgetclaims"), ("entity", of), ("property", "P18")])?);
+            pictured(&claims.await?).ok_or(StatusCode::NOT_FOUND)?
+        } else {
+            of.strip_prefix("File:").ok_or(StatusCode::BAD_REQUEST)?.to_string()
+        };
+        // A bar would ask for several files at once.
+        if file.is_empty() || file.len() > 255 || file.contains('|') {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+        let title = format!("File:{file}");
+        let answer = ask(sister(base, "commons.wikimedia.org", &[
+            ("action", "query"),
+            ("prop", "imageinfo"),
+            ("iiprop", "url|extmetadata"),
+            // One of the widths Wikimedia keeps ready.
+            ("iiurlwidth", "960"),
+            ("iiextmetadatafilter", "Artist|LicenseShortName"),
+            ("titles", &title),
+        ])?);
+        let photo = credited(&answer.await?).ok_or(StatusCode::NOT_FOUND)?;
+        Ok(([(header::CONTENT_TYPE, "application/json")], photo.to_string().into_bytes()))
     }
 
     /// The stations Open Charge Map has `at` a spot, or `near` it for marking a whole search's results at once. The

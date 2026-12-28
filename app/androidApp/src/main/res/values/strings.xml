@@ -417,7 +417,7 @@
     <string name="abroad_off">Police and camera warnings are off outside Poland</string>
     <string name="privacy_title">Privacy policy</string>
     <string name="privacy_note">What leaves your phone, and who receives it</string>
-    <string name="privacy_updated">Last updated 26 December 2026</string>
+    <string name="privacy_updated">Last updated 28 December 2026</string>
     <string name="privacy_short">In short</string>
     <string name="privacy_short_text">There are no accounts, advertising or analytics. But a map app cannot work without servers: to draw the map, plan a route, search or show reports, your phone sends them data, including where you are.</string>
     <string name="privacy_now">Your internet address</string>
@@ -441,6 +441,8 @@
     <string name="privacy_tiles_text">The map pictures come straight from OpenFreeMap, which receives your IP address and which part of the map you look at.</string>
     <string name="privacy_places">Photon (komoot) and Overpass</string>
     <string name="privacy_places_text">Our server passes them your search text and rounded position, or the point or area you asked about, not your IP address.</string>
+    <string name="privacy_wiki">Wikipedia and Wikimedia</string>
+    <string name="privacy_wiki_text">For a place with an article or a photo, our server asks them for it by its name or number, without your IP address.</string>
     <string name="privacy_voice">Speech</string>
     <string name="privacy_voice_text">Directions are read out by your phone\'s speech engine, which has its own privacy terms.</string>
     <string name="privacy_custom">Servers you add</string>
@@ -638,6 +640,8 @@
     <string name="link_reviews">Link to my other reviews</string>
     <string name="link_reviews_on">Signed with your own reviewer key: anyone can see these reviews are by the same person.</string>
     <string name="link_reviews_off">This review gets a key of its own and cannot be tied to others.</string>
+    <string name="photo_of">Photo: %1$s</string>
+    <string name="photo_page">Open the photo\'s page</string>
     <string name="wikipedia_source">From Wikipedia, CC BY-SA 4.0</string>
     <string name="whole_trip">Whole trip: %1$s (%2$s)</string>
     <string name="done">Done</string>

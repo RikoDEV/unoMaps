@@ -111,6 +111,8 @@ fun PlaceDetails(
     /** Seconds to drive there, once known. */
     drive: Double? = null,
     score: Score? = null,
+    /** What it looks like, under its name. */
+    photo: @Composable () -> Unit = {},
     /** What more is known of this kind of place, such as a charging station's connectors, above what the map says. */
     facts: @Composable () -> Unit = {},
     /** What an encyclopaedia says of it, under what the map does. */
@@ -161,6 +163,7 @@ fun PlaceDetails(
             openState(place.hours)?.let { (words, colour) -> Text(words, color = colour) }
         }
         PlaceActions(place, kept, action, onRoute, onSave, onStart, keeping = false)
+        photo()
 
         if (reviews != null) {
             SecondaryTabRow(tab, Modifier.padding(top = 8.dp), containerColor = Color.Transparent) {

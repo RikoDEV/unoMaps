@@ -110,7 +110,8 @@ that nothing about a pilot is passed on. Whatever converts a source into it need
 A node asks them for the phone: `/v1/route` and `/v1/match` go to `--valhalla`, `/v1/search` and `/v1/reverse` to
 `--photon`, `/v1/nearby` to `--overpass`, `/v1/reviews` (read by small area; a signed review to
 publish) to `--reviews`. `/v1/wiki?page=pl:Title&lang=en` and
-`/v1/wiki/picture` pass to `--wikipedia`. `/v1/charging?at=lat,lon` asks Open Charge Map what is at a charging station,
+`/v1/wiki/picture` pass to `--wikipedia`. With that set, `/v1/photo?of=File:Name.jpg`, or `of=Q42` for a Wikidata item,
+finds a place's photo on Wikimedia Commons with its author and licence. `/v1/charging?at=lat,lon` asks Open Charge Map what is at a charging station,
 with your own key (free from openchargemap.org) in `UNOMAPS_OPENCHARGEMAP_KEY`; `?near=lat,lon` asks for those within
 10 km, to mark a search's results in one question. Answers are cut to what the app shows and held for a day. It is
 optional: without a key the node answers 501, the app asks its other nodes, and if none offers it shows the station

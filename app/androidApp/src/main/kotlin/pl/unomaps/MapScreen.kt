@@ -569,7 +569,9 @@ fun MapScreen(
                             drive = drive,
                             score = if (reviewable(selected)) score(model.reviews.of(selected)) else null,
                             facts = { model.charging?.let { ChargingCard(it) } },
-                            about = { model.article?.let { AboutPlace(it) } },
+                            photo = { model.photo?.let { PlacePhoto(it, selected.name) } },
+                            // One picture is enough, and the place's own is the better one.
+                            about = { model.article?.let { AboutPlace(it, pictured = model.photo == null) } },
                             reviews = if (!reviewable(selected)) null else {
                                 {
                                     val mine = model.reviews.own(selected)

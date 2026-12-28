@@ -492,6 +492,42 @@ async fn wikipedia_is_asked_in_the_readers_language_and_only_for_pages_and_its_o
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_photo_comes_with_its_author_and_licence_or_not_at_all() {
+    use axum::http::Uri;
+    let wiki = serve(axum::Router::new().fallback(|uri: Uri| async move {
+        let query = uri.query().unwrap().to_string();
+        if uri.path() == "/www.wikidata.org/w/api.php" {
+            let claim = |rank: &str, file: &str| serde_json::json!({ "rank": rank, "mainsnak": { "datavalue": { "value": file } } });
+            let has = query.contains("entity=Q42&property=P18");
+            let all = if has { vec![claim("normal", "Old.jpg"), claim("preferred", "Castle & moat.jpg")] } else { vec![] };
+            return serde_json::json!({ "claims": { "P18": all } }).to_string();
+        }
+        assert_eq!(uri.path(), "/commons.wikimedia.org/w/api.php");
+        let title = query.rsplit_once("titles=").unwrap().1.to_string();
+        let mut about = serde_json::json!({ "Artist": { "value": "<a href=\"//x\">Ann &amp;  Bob</a>" } });
+        if !title.contains("Unlicensed") {
+            about["LicenseShortName"] = serde_json::json!({ "value": "CC BY-SA 4.0" });
+        }
+        let info = serde_json::json!({ "thumburl": "https://upload.wikimedia.org/wikipedia/a.jpg", "descriptionurl": title, "extmetadata": about });
+        serde_json::json!({ "query": { "pages": [{ "imageinfo": [info] }] } }).to_string()
+    }))
+    .await;
+    let config = Config { wikipedia: Some(format!("{wiki}/{{lang}}")), sync_seconds: 3600, ..Config::default() };
+    let node = serve(router(Node::start(config).await.unwrap())).await;
+    let get = |of: &str| reqwest::get(format!("{node}/v1/photo?of={of}"));
+    let photo: serde_json::Value = get("Q42").await.unwrap().json().await.unwrap();
+    assert_eq!(photo["page"], "File%3ACastle+%26+moat.jpg");
+    assert_eq!(photo["author"], "Ann & Bob");
+    assert_eq!(photo["licence"], "CC BY-SA 4.0");
+    assert_eq!(photo["url"], "https://upload.wikimedia.org/wikipedia/a.jpg");
+    let named: serde_json::Value = get("File:Gate.jpg").await.unwrap().json().await.unwrap();
+    assert_eq!(named["page"], "File%3AGate.jpg");
+    for (of, status) in [("Q7", 404), ("File:Unlicensed.jpg", 404), ("File:a%7CFile:b", 400), ("Q1x", 400), ("Category:Castles", 400), ("File:", 400)] {
+        assert_eq!(get(of).await.unwrap().status().as_u16(), status, "{of}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn charging_stations_are_asked_with_the_operators_key_and_only_offered_by_a_node_that_has_one() {
     use axum::http::{HeaderMap, Uri};
     use std::sync::atomic::{AtomicUsize, Ordering};
