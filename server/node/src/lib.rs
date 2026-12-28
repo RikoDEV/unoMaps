@@ -71,6 +71,8 @@ pub struct Config {
     /// An Overpass server that knows areas, asked once a day for newer cameras in `country`, two capital letters.
     pub cameras_overpass: Option<String>,
     pub country: String,
+    /// The list of files of the inspectorate's open data, which has the official cameras of Poland.
+    pub cameras_official: Option<String>,
     /// The importer's lorry limits.
     pub restrictions: Option<PathBuf>,
     /// The router's tile folder, handed to phones that route by themselves offline.

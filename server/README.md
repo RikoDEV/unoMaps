@@ -58,6 +58,11 @@ With `--cameras` and `--valhalla` the node also asks `--cameras-overpass`, the p
 a day for the cameras and sections of `--country` as they are now. It keeps them in its data folder and serves whichever
 is newer, that list or the importer's file. `--cameras-overpass off` leaves only the file.
 
+For Poland it also reads the inspectorate's own list of cameras (GITD's CANARD, [open data](https://dane.gov.pl/pl/dataset/4364)
+under CC0, renewed twice a year). Official cameras missing from OpenStreetMap are added, for both directions, as the list
+does not say which way they look. Those it does not have are kept but marked as doubtful, and the app calls them
+possible. `--cameras-official off` leaves this out.
+
 The importer asks the router for the road between the two ends of each section. `--valhalla` also makes a node refuse
 reports that are not near a road. A second node needs only the address of the first: messages travel by gossip, and each
 node fetches its peers' messages every 30 seconds to fill gaps.
