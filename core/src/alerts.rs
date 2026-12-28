@@ -202,57 +202,77 @@ pub(crate) fn distance(a: Geo, b: Geo) -> f64 {
     metres(a.lat, a.lon, b.lat, b.lon)
 }
 
-pub(crate) fn project(line: &[Geo], point: Geo) -> Option<On> {
-    let mut best: Option<On> = None;
+/// Where a point falls on each piece of a line.
+fn falls(line: &[Geo], point: Geo) -> impl Iterator<Item = On> + '_ {
     let mut before = 0.0;
     let east = 111_320.0 * point.lat.to_radians().cos();
-    for pair in line.windows(2) {
+    line.windows(2).filter_map(move |pair| {
         let (a, b) = (pair[0], pair[1]);
         // Flat enough over one segment.
         let (ax, ay) = ((a.lon - point.lon) * east, (a.lat - point.lat) * 111_320.0);
         let (bx, by) = ((b.lon - point.lon) * east, (b.lat - point.lat) * 111_320.0);
         let (dx, dy) = (bx - ax, by - ay);
         let length = dx.hypot(dy);
-        if length > 0.0 {
-            let t = (-(ax * dx + ay * dy) / (length * length)).clamp(0.0, 1.0);
-            let off = (ax + t * dx).hypot(ay + t * dy);
-            if best.is_none_or(|b| off < b.off) {
-                best = Some(On { along: before + t * length, off, bearing: heading(a, b), left: dy * ax - dx * ay > 0.0 });
-            }
+        if length <= 0.0 {
+            return None;
         }
+        let t = (-(ax * dx + ay * dy) / (length * length)).clamp(0.0, 1.0);
+        let off = (ax + t * dx).hypot(ay + t * dy);
+        let on = On { along: before + t * length, off, bearing: heading(a, b), left: dy * ax - dx * ay > 0.0 };
         before += length;
+        Some(on)
+    })
+}
+
+pub(crate) fn project(line: &[Geo], point: Geo) -> Option<On> {
+    falls(line, point).min_by(|a, b| a.off.total_cmp(&b.off))
+}
+
+/// Every time a line goes by a point, in order, that is about as near to it as the nearest: a route can come back along
+/// the road it went out on, or cross itself.
+fn passes(line: &[Geo], point: Geo) -> Vec<On> {
+    let Some(nearest) = project(line, point) else { return Vec::new() };
+    let mut found: Vec<On> = Vec::new();
+    let mut going_by = false;
+    for on in falls(line, point) {
+        let by = on.off <= nearest.off + SAME_PASS;
+        match found.last_mut() {
+            // Turning round on the spot is another time by, though the line never went away.
+            Some(last) if by && going_by && turn(last.bearing, on.bearing) <= 90.0 => {
+                if on.off < last.off {
+                    *last = on;
+                }
+            }
+            _ if by => found.push(on),
+            _ => {}
+        }
+        going_by = by;
     }
-    best
+    found
 }
 
 /// How far ahead along the route a thing is, or none if the driver will not meet it.
-fn along_route(route: &[Geo], named: &[Named], car: Geo, spot: &Spot) -> Option<f64> {
-    let here = project(route, car)?;
-    let there = project(route, spot.at)?;
-    let police = category_of(spot.kind.clone()) == Category::Police;
+fn along_route(route: &[Geo], named: &[Named], car: Geo, course: f64, spot: &Spot) -> Option<f64> {
+    // Of two times the route goes by the car, the one going its way.
+    let here = passes(route, car).into_iter().find(|on| turn(on.bearing, course) <= 60.0).or_else(|| project(route, car))?;
+    passes(route, spot.at)
+        .into_iter()
+        .find(|there| there.along > here.along && meets(there, named, spot))
+        .map(|there| there.along - here.along)
+}
+
+/// Whether a thing is on the route's road, and for this direction, where the route goes by it.
+fn meets(there: &On, named: &[Named], spot: &Spot) -> bool {
+    if category_of(spot.kind.clone()) != Category::Police {
+        return there.off <= ON_ROAD && spot.bearing.is_none_or(|b| turn(b, there.bearing) <= 60.0);
+    }
     // Police on the other carriageway count, so they are allowed further from the line.
-    if there.off > if police { ON_ROAD_POLICE } else { ON_ROAD } {
-        return None;
-    }
-    if police && !there.ours() {
-        return None;
-    }
-    // Further out than one's own carriageway, a road of another name is another road.
-    if police && there.off > OWN_POLICE && spot.road.as_ref().is_some_and(|road| other_name(named, spot.at, road)) {
-        return None;
-    }
-    // Police facing across the route stand on a crossing road, or on the bridge over it.
-    if police && spot.bearing.is_some_and(|b| (60.0..=120.0).contains(&turn(b, there.bearing))) {
-        return None;
-    }
-    let ahead = there.along - here.along;
-    if ahead <= 0.0 {
-        return None;
-    }
-    if !police && spot.bearing.is_some_and(|b| turn(b, there.bearing) > 60.0) {
-        return None;
-    }
-    Some(ahead)
+    there.off <= ON_ROAD_POLICE
+        && there.ours()
+        // Further out than one's own carriageway, a road of another name is another road.
+        && !(there.off > OWN_POLICE && spot.road.as_ref().is_some_and(|road| other_name(named, spot.at, road)))
+        // Police facing across the route stand on a crossing road, or on the bridge over it.
+        && !spot.bearing.is_some_and(|b| (60.0..=120.0).contains(&turn(b, there.bearing)))
 }
 
 impl On {
@@ -288,6 +308,8 @@ fn in_front(car: Geo, course: f64, spot: &Spot, within: f64) -> bool {
     category == Category::Police || spot.bearing.is_none_or(|b| turn(b, course) <= if away > 500.0 { 140.0 } else { 60.0 })
 }
 
+/// Two times a route goes by a point count alike if one is no more than this much further off.
+const SAME_PASS: f64 = 15.0;
 /// A thing this near the road ahead is on it.
 const ON_ROAD: f64 = 35.0;
 /// Police watch both carriageways.
@@ -423,10 +445,23 @@ pub fn same_event_spot(spot: Spot, kind: Kind, at: Geo, bearing: Option<f64>, ro
         && (matches!(group, Group::Police | Group::Drone) || !opposite)
 }
 
+/// The router's word is asked for again every 20 s while a thing is in front. Older than this, the car has been elsewhere.
+const FORGOTTEN_MS: u64 = 60_000;
+
 struct Verdict {
     asked_ms: u64,
+    /// Where the car was then, which is where `way` is measured from.
+    from: Geo,
     /// Where the router says it is.
     way: Way,
+}
+
+impl Verdict {
+    /// How far a thing still is by the road, which was `along` when asked. Never nearer than the straight line, wherever
+    /// the car has been since. Right on top of it the router's answer goes odd, and the straight line does.
+    fn left(&self, along: f64, car: Geo, straight: f64) -> f64 {
+        if straight < 150.0 { straight } else { (along - distance(self.from, car)).max(straight) }
+    }
 }
 
 /// Whether a thing lies nearly straight on and, where its facing is known, faces the way the car goes. Police are
@@ -460,8 +495,8 @@ struct State {
     spots: Vec<Spot>,
     sections: Vec<Section>,
     checked: HashMap<String, Verdict>,
-    /// Asked and not yet answered: id and when.
-    pending: Option<(String, u64)>,
+    /// Asked and not yet answered: id, when and from where.
+    pending: Option<(String, u64, Geo)>,
     /// What has been sounded: its sort and place, so that a merge changing an id does not repeat it.
     spoken: Vec<(String, Geo)>,
     /// Chimed while the position was vague, still to be said.
@@ -486,7 +521,7 @@ impl State {
             return Some(((distance(fix.at, spot.at) - spot.size.unwrap_or(0.0)).max(0.0), false, false));
         }
         if let Some(route) = &fix.route {
-            return along_route(route, &fix.named, fix.at, spot).map(|along| (along, false, false));
+            return along_route(route, &fix.named, fix.at, fix.course, spot).map(|along| (along, false, false));
         }
         if !in_front(fix.at, fix.course, spot, within) {
             return None;
@@ -496,13 +531,16 @@ impl State {
         if category == Category::Police && spot.road.is_some() && spot.road == fix.road.as_ref().map(|r| road_key(r)) {
             return Some((straight, false, false));
         }
+        if self.checked.get(&spot.id).is_some_and(|v| fix.time_ms.saturating_sub(v.asked_ms) > FORGOTTEN_MS) {
+            self.checked.remove(&spot.id);
+        }
         let verdict = self.checked.get(&spot.id);
         // Near and not yet found on the road: the branch may have just been taken, so ask again soon.
         let stale = verdict.is_none_or(|v| {
             let patience = if !matches!(v.way, Way::On(_)) && straight < 500.0 { 4_000 } else { 20_000 };
             fix.time_ms.saturating_sub(v.asked_ms) > patience
         });
-        let waiting = self.pending.as_ref().is_some_and(|(_, at)| fix.time_ms.saturating_sub(*at) < 8_000);
+        let waiting = self.pending.as_ref().is_some_and(|(_, at, _)| fix.time_ms.saturating_sub(*at) < 8_000);
         if stale && !waiting && check.is_none() {
             // Past the thing the way it faces, which is how the road runs there, not how it runs under a car still
             // short of the bends. Police may face either way, so theirs says nothing.
@@ -515,7 +553,7 @@ impl State {
                 ],
                 "costing": "auto",
             });
-            self.pending = Some((spot.id.clone(), fix.time_ms));
+            self.pending = Some((spot.id.clone(), fix.time_ms, fix.at));
             *check = Some(RouteCheck {
                 id: spot.id.clone(),
                 request: request.to_string(),
@@ -524,10 +562,10 @@ impl State {
                 category,
             });
         }
-        // Right on top of it the router's answer goes odd; a thing found to be on the road stays so.
-        match self.checked.get(&spot.id)?.way {
-            Way::On(along) => Some((along.min(straight), false, false)),
-            Way::Branch(along) => Some((along.min(straight), true, straight > late(fix.speed))),
+        let verdict = self.checked.get(&spot.id)?;
+        match verdict.way {
+            Way::On(along) => Some((verdict.left(along, fix.at, straight), false, false)),
+            Way::Branch(along) => Some((verdict.left(along, fix.at, straight), true, straight > late(fix.speed))),
             // Unchecked, so never said as certain.
             Way::Unanswered => dead_ahead(fix.at, fix.course, spot, category).then_some((straight, true, false)),
             Way::Off => None,
@@ -656,15 +694,15 @@ impl Alerts {
         let RouteCheck { id, straight, at, category, .. } = check;
         let within = if category == Category::Police { ON_ROAD_POLICE } else { ON_ROAD };
         self.with(|s| {
-            let asked_ms = s.pending.take().filter(|p| p.0 == id).map_or_else(
-                || s.last.as_ref().map_or(0, |f| f.time_ms),
-                |p| p.1,
+            let (asked_ms, from) = s.pending.take().filter(|p| p.0 == id).map_or_else(
+                || s.last.as_ref().map_or((0, at), |f| (f.time_ms, f.at)),
+                |p| (p.1, p.2),
             );
             let found = answer.map_or(Way::Unanswered, |a| carries_on(&a, at, straight, within));
             // Once on the road, close up it stays so.
             let before = s.checked.get(&id).map(|v| v.way).filter(|w| straight < 150.0 && matches!(w, Way::On(_)));
             let way = if matches!(found, Way::Off | Way::Unanswered) { before.unwrap_or(found) } else { found };
-            s.checked.insert(id, Verdict { asked_ms, way });
+            s.checked.insert(id, Verdict { asked_ms, from, way });
         });
     }
 
@@ -699,7 +737,7 @@ mod tests {
 
     #[test]
     fn only_what_the_route_passes() {
-        let along = |car: f64, kind: &str, there: Geo, bearing| along_route(&route(), &[], at(car, 0.0), &spot("a", kind, there, bearing));
+        let along = |car: f64, kind: &str, there: Geo, bearing| along_route(&route(), &[], at(car, 0.0), 0.0, &spot("a", kind, there, bearing));
         assert!((along(100.0, "camera", at(600.0, 0.0), Some(0.0)).unwrap() - 500.0).abs() < 3.0);
         assert!((along(100.0, "crash", at(1_000.0, 300.0), None).unwrap() - 1_200.0).abs() < 4.0);
         // Behind, on a parallel road, facing the other way, and past the turn the route takes.
@@ -719,7 +757,7 @@ mod tests {
         let named = [Named { name: "Main".into(), line: route() }];
         let seen = |east: f64, road: &str| {
             let police = Spot { road: Some(road_key(road)), ..spot("a", "police", at(600.0, east), None) };
-            along_route(&route(), &named, at(100.0, 0.0), &police).is_some()
+            along_route(&route(), &named, at(100.0, 0.0), 0.0, &police).is_some()
         };
         assert!(seen(-45.0, "Main"));
         assert!(!seen(-45.0, "Side"));
@@ -927,6 +965,45 @@ mod tests {
         let check = go(3, "Main").check.unwrap();
         alerts.checked(check, Some(answer(&[at(0.0, 0.0), at(600.0, 0.0)], &[(1, 0), (4, 1)])));
         assert!(go(4, "Main").warning.is_some());
+    }
+
+    #[test]
+    fn coming_back_from_afar_the_distance_is_not_the_one_from_last_time() {
+        let alerts = engine(vec![spot("n1", "camera", at(1_400.0, 0.0), None)]);
+        // Asked about from 100 metres off, and then left behind without having been warned of.
+        let check = alerts.on_fix(Fix { course: 0.0, ..fix(at(1_300.0, 0.0), 0, None) }).check.unwrap();
+        alerts.checked(check, Some(answer(&[at(1_300.0, 0.0), at(1_600.0, 0.0)], &[(1, 0), (4, 1)])));
+        // Within the minute, and long after it: from 1.4 km it is that far, and too far to speak of.
+        for t in [60, 600] {
+            let back = alerts.on_fix(fix(at(0.0, 0.0), t, None));
+            assert!(back.announce.is_none() && back.warning.is_none(), "{t}: {:?}", back.announce);
+            assert!(back.coming.is_none_or(|w| (w.distance - 1_400.0).abs() < 10.0));
+        }
+    }
+
+    #[test]
+    fn between_answers_the_distance_counts_down_along_the_road() {
+        // 500 metres off as the crow flies, 560 by the road.
+        let alerts = engine(vec![spot("n1", "camera", at(500.0, 0.0), None)]);
+        let bent = [at(0.0, 0.0), at(250.0, 126.0), at(500.0, 0.0), at(700.0, 0.0)];
+        let check = alerts.on_fix(fix(at(0.0, 0.0), 0, None)).check.unwrap();
+        alerts.checked(check, Some(answer(&bent, &[(1, 0), (4, 3)])));
+        let seen = |north: f64, east: f64, t| alerts.on_fix(fix(at(north, east), t, None)).coming.unwrap().distance;
+        assert!((seen(0.0, 0.0, 1) - 560.0).abs() < 3.0);
+        assert!((seen(125.0, 63.0, 5) - 420.0).abs() < 3.0);
+    }
+
+    #[test]
+    fn a_route_that_comes_back_the_same_way_is_measured_from_where_the_car_is_on_it() {
+        // Out 1 km, and back 3 metres beside it, past a camera for the way back.
+        let there_and_back = vec![at(0.0, 0.0), at(1_000.0, 0.0), at(1_000.0, -3.0), at(0.0, -3.0)];
+        let camera = |north: f64, facing| spot("a", "camera", at(north, -2.0), Some(facing));
+        // The car's position is a little nearer to the way back than to the way it is on.
+        let along = |course: f64, spot: &Spot| along_route(&there_and_back, &[], at(300.0, -2.0), course, spot);
+        assert!((along(0.0, &camera(200.0, 180.0)).unwrap() - 1_503.0).abs() < 5.0);
+        assert!((along(180.0, &camera(200.0, 180.0)).unwrap() - 100.0).abs() < 5.0);
+        assert!((along(0.0, &camera(400.0, 0.0)).unwrap() - 100.0).abs() < 5.0);
+        assert_eq!(along(180.0, &camera(400.0, 180.0)), None);
     }
 
     #[test]
