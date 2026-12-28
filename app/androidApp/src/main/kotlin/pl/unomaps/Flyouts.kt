@@ -611,7 +611,11 @@ fun WarningStrip(warning: Warning, modifier: Modifier = Modifier, shadow: Dp = 0
     Text(formatDistance(warning.distance), style = MaterialTheme.typography.titleMedium, maxLines = 1)
     if (named) {
         Text(
-            spotNameAndSource(LocalContext.current, warning.spot), Modifier.weight(1f, fill = false),
+            listOfNotNull(
+                spotNameAndSource(LocalContext.current, warning.spot),
+                stringResource(R.string.other_side).takeIf { warning.otherSide },
+            ).joinToString(" · "),
+            Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }

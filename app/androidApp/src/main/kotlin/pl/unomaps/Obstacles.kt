@@ -107,16 +107,21 @@ fun measuredOn(line: List<Point>, sections: List<Section>): List<Measured> = sec
 /**
  * The reports on `line`, in the order it passes them, and what jams cost over the router's own `steps` (metres,
  * seconds): the confirmed ones reported, and the stretches `slow` drivers' speeds show. One phone's unconfirmed word is
- * shown but changes no arrival time.
+ * shown but changes no arrival time. Speed cameras for the other direction are among them only with `camerasBoth`.
  */
 fun obstacles(
     line: List<Point>, steps: List<Pair<Double, Double>>, heard: List<Heard>, slow: List<Slow> = emptyList(),
+    camerasBoth: Boolean = false,
 ): Obstacles {
     if (line.size < 2) return Obstacles()
     val length = line.zipWithNext().sumOf { (a, b) -> distanceMetres(a, b) }
     val found = stations(line, heard, { false }, within = ON_ROUTE) { it.at }
         .map { Obstacle(it.place, length - it.fromEnd) }
-        .filter { it.heard.bearing == null || against(line, it.along, it.heard.bearing) <= 90 }
+        .filter {
+            val off = it.heard.bearing?.let { way -> against(line, it.along, way) } ?: 0.0
+            // One for a red light says nothing to those it does not watch.
+            off <= 90 || camerasBoth && off > 120 && it.heard.kind in setOf("camera", "speed_camera")
+        }
     // From, to, speed and how bad: what is reported and what drivers' speeds show, alike.
     val reported = found.filter { it.heard.confirmed && obstacleGroup(it.heard.kind) == "jam" }.map { jam ->
         val end = jam.heard.end?.let { onLine(line, it) }?.takeIf { it.off <= ON_ROUTE * 3 }?.along

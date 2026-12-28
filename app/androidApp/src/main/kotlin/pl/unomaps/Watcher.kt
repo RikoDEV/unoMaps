@@ -420,7 +420,7 @@ class Watcher(
         // A comma to the ear where the card has a dot, which an engine may read out.
         val name = spotName(app, warning.spot).replace(" · ", ", ")
         val text = when {
-            warning.otherSide && category == Category.POLICE -> app.getString(R.string.say_other_side, name, metres)
+            warning.otherSide && category in Enforcement -> app.getString(R.string.say_other_side, name, metres)
             !warning.spot.confirmed -> app.getString(R.string.say_unconfirmed, name, metres)
             else -> app.getString(R.string.say_ahead, name, metres)
         }

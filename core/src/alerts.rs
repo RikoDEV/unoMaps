@@ -137,6 +137,8 @@ pub struct AlertSettings {
     pub show_next: bool,
     /// The vehicle is held to lower limits (trailers and trucks).
     pub heavy: bool,
+    /// Also warn of speed cameras that watch the traffic coming the other way.
+    pub cameras_both: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -160,6 +162,8 @@ pub struct RouteCheck {
     /// The thing asked about.
     pub at: Geo,
     pub category: Category,
+    /// It is a camera for the other direction, so it may stand across the road.
+    pub other_side: bool,
 }
 
 #[derive(Clone, Debug, Default, uniffi::Record)]
@@ -255,18 +259,30 @@ fn passes(line: &[Geo], point: Geo) -> Vec<On> {
     found
 }
 
-/// How far ahead along the route a thing is, or none if the driver will not meet it.
-fn along_route(route: &[Geo], named: &[Named], car: Geo, course: f64, spot: &Spot) -> Option<f64> {
+/// Whether it is a speed camera for the traffic coming the other way, where the road runs `way`. One for a red light
+/// says nothing to those it does not watch.
+fn camera_opposite(spot: &Spot, way: f64) -> bool {
+    category_of(spot.kind.clone()) == Category::Camera
+        && spot.kind != "red_light"
+        && spot.bearing.is_some_and(|b| turn(b, way) > 120.0)
+}
+
+/// How far ahead along the route a thing is and whether it is for the other direction, or none if the driver will not
+/// meet it. Cameras for the other direction count only with `both`.
+fn on_route(route: &[Geo], named: &[Named], car: Geo, course: f64, spot: &Spot, both: bool) -> Option<(f64, bool)> {
     // Of two times the route goes by the car, the one going its way.
     let here = passes(route, car).into_iter().find(|on| turn(on.bearing, course) <= 60.0).or_else(|| project(route, car))?;
     passes(route, spot.at)
         .into_iter()
-        .find(|there| there.along > here.along && meets(there, named, spot))
-        .map(|there| there.along - here.along)
+        .find(|there| there.along > here.along && meets(there, named, spot, both))
+        .map(|there| (there.along - here.along, spot.bearing.is_some_and(|b| turn(b, there.bearing) > 120.0)))
 }
 
 /// Whether a thing is on the route's road, and for this direction, where the route goes by it.
-fn meets(there: &On, named: &[Named], spot: &Spot) -> bool {
+fn meets(there: &On, named: &[Named], spot: &Spot, both: bool) -> bool {
+    if both && camera_opposite(spot, there.bearing) {
+        return there.off <= ON_ROAD_POLICE && there.ours();
+    }
     if category_of(spot.kind.clone()) != Category::Police {
         return there.off <= ON_ROAD && spot.bearing.is_none_or(|b| turn(b, there.bearing) <= 60.0);
     }
@@ -297,7 +313,7 @@ fn other_name(named: &[Named], at: Geo, road: &str) -> bool {
 }
 
 /// Without a route: whether it is in front at all, and worth asking the router about.
-fn in_front(car: Geo, course: f64, spot: &Spot, within: f64) -> bool {
+fn in_front(car: Geo, course: f64, spot: &Spot, within: f64, both: bool) -> bool {
     let away = distance(car, spot.at);
     let category = category_of(spot.kind.clone());
     if away > within {
@@ -309,7 +325,9 @@ fn in_front(car: Geo, course: f64, spot: &Spot, within: f64) -> bool {
     if turn(heading(car, spot.at), course) > if away < 100.0 || away > 500.0 { 70.0 } else { 45.0 } {
         return false;
     }
-    category == Category::Police || spot.bearing.is_none_or(|b| turn(b, course) <= if away > 500.0 { 140.0 } else { 60.0 })
+    category == Category::Police
+        || both && camera_opposite(spot, course)
+        || spot.bearing.is_none_or(|b| turn(b, course) <= if away > 500.0 { 140.0 } else { 60.0 })
 }
 
 /// Two times a route goes by a point count alike if one is no more than this much further off.
@@ -473,14 +491,14 @@ impl Verdict {
     }
 }
 
-/// Whether a thing lies nearly straight on and, where its facing is known, faces the way the car goes. Police are
-/// reported facing either way.
-fn dead_ahead(car: Geo, course: f64, spot: &Spot, category: Category) -> bool {
+/// Whether a thing lies nearly straight on and, where its facing is known, faces the way the car goes, or right against
+/// it where `either` will do.
+fn dead_ahead(car: Geo, course: f64, spot: &Spot, either: bool) -> bool {
     let straight = distance(car, spot.at);
     let line = ahead_of(car, course, straight);
     let faces = spot.bearing.is_none_or(|b| {
         let off = turn(b, course);
-        off <= DEAD_AHEAD_TURN || category == Category::Police && off >= 180.0 - DEAD_AHEAD_TURN
+        off <= DEAD_AHEAD_TURN || either && off >= 180.0 - DEAD_AHEAD_TURN
     });
     straight <= DEAD_AHEAD && distance(line, spot.at) <= DEAD_AHEAD_OFF && faces
 }
@@ -527,26 +545,31 @@ struct State {
 }
 
 impl State {
-    /// Metres to the thing, whether it is only maybe on the way, and whether that is too unsure yet to warn of.
+    /// Metres to the thing, whether it is only maybe on the way, whether that is too unsure yet to warn of, and whether
+    /// it is for the other direction.
     fn distance_to(
         &mut self, spot: &Spot, fix: &Fix, within: f64, check: &mut Option<RouteCheck>,
-    ) -> Option<(f64, bool, bool)> {
+    ) -> Option<(f64, bool, bool, bool)> {
         let category = category_of(spot.kind.clone());
+        let both = self.settings.cameras_both;
         // Drones are not tied to a road.
         if category == Category::Drone {
             // A declared flight is an area, so its edge is what is approached.
-            return Some(((distance(fix.at, spot.at) - spot.size.unwrap_or(0.0)).max(0.0), false, false));
+            return Some(((distance(fix.at, spot.at) - spot.size.unwrap_or(0.0)).max(0.0), false, false, false));
         }
         if let Some(route) = &fix.route {
-            return along_route(route, &fix.named, fix.at, fix.course, spot).map(|along| (along, false, false));
+            return on_route(route, &fix.named, fix.at, fix.course, spot, both).map(|(along, other)| (along, false, false, other));
         }
-        if !in_front(fix.at, fix.course, spot, within) {
+        if !in_front(fix.at, fix.course, spot, within, both) {
             return None;
         }
+        let across = both && camera_opposite(spot, fix.course);
+        // A camera let in here from afar though it faces away is past a bend, unless asked for as one for the others.
+        let other = across || category != Category::Camera && spot.bearing.is_some_and(|b| turn(b, fix.course) > 120.0);
         let straight = distance(fix.at, spot.at);
         // Police on this same road, either way: the other carriageway needs a turn to reach, yet counts.
         if category == Category::Police && spot.road.is_some() && spot.road == fix.road.as_ref().map(|r| road_key(r)) {
-            return Some((straight, false, false));
+            return Some((straight, false, false, other));
         }
         if self.checked.get(&spot.id).is_some_and(|v| fix.time_ms.saturating_sub(v.asked_ms) > FORGOTTEN_MS) {
             self.checked.remove(&spot.id);
@@ -561,7 +584,8 @@ impl State {
         if stale && !waiting && check.is_none() {
             // Past the thing the way it faces, which is how the road runs there, not how it runs under a car still
             // short of the bends. Police may face either way, so theirs says nothing.
-            let onward = spot.bearing.filter(|b| category != Category::Police && turn(*b, fix.course) <= 110.0);
+            let faces = spot.bearing.map(|b| if across { (b + 180.0).rem_euclid(360.0) } else { b });
+            let onward = faces.filter(|b| category != Category::Police && turn(*b, fix.course) <= 110.0);
             let beyond = ahead_of(spot.at, onward.unwrap_or(fix.course), BEYOND);
             let request = json!({
                 "locations": [
@@ -577,14 +601,16 @@ impl State {
                 straight,
                 at: spot.at,
                 category,
+                other_side: across,
             });
         }
         let verdict = self.checked.get(&spot.id)?;
         match verdict.way {
-            Way::On(along) => Some((verdict.left(along, fix.at, straight), false, false)),
-            Way::Branch(along) => Some((verdict.left(along, fix.at, straight), true, straight > late(fix.speed))),
+            Way::On(along) => Some((verdict.left(along, fix.at, straight), false, false, other)),
+            Way::Branch(along) => Some((verdict.left(along, fix.at, straight), true, straight > late(fix.speed), other)),
             // Unchecked, so never said as certain.
-            Way::Unanswered => dead_ahead(fix.at, fix.course, spot, category).then_some((straight, true, false)),
+            Way::Unanswered => dead_ahead(fix.at, fix.course, spot, across || category == Category::Police)
+                .then_some((straight, true, false, other)),
             Way::Off => None,
         }
     }
@@ -603,10 +629,10 @@ impl State {
             if self.settings.off.contains(&category_of(spot.kind.clone())) || self.muted.contains(&spot.id) {
                 continue;
             }
-            let Some((away, maybe, later)) = self.distance_to(&spot, &fix, within, &mut out.check) else { continue };
+            let Some((away, maybe, later, other_side)) = self.distance_to(&spot, &fix, within, &mut out.check) else { continue };
             if away <= within {
                 let warning = Warning {
-                    other_side: spot.bearing.is_some_and(|b| turn(b, fix.course) > 120.0),
+                    other_side,
                     uncertain: maybe || fix.accuracy > UNCERTAIN_METRES,
                     distance: away,
                     spot,
@@ -619,7 +645,11 @@ impl State {
                 }
             }
         }
-        ahead.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+        // A camera for the others must not stand in the way of a thing that concerns this driver.
+        let camera_across = |w: &Warning| w.other_side && category_of(w.spot.kind.clone()) == Category::Camera;
+        let near = near(fix.speed);
+        let rank = |w: &Warning| (w.distance > near, camera_across(w));
+        ahead.sort_by(|a, b| rank(a).cmp(&rank(b)).then(a.distance.total_cmp(&b.distance)));
 
         // What was close and is now neither ahead nor far behind has been passed.
         if let Some(before) = &self.tracked
@@ -633,14 +663,24 @@ impl State {
             out.passed = Some(before.spot.clone());
         }
 
-        out.warning = ahead.first().cloned().filter(|w| w.distance <= near(fix.speed));
+        out.warning = ahead.first().cloned().filter(|w| w.distance <= near);
         out.next = ahead.get(1).cloned().filter(|_| self.settings.show_next && out.warning.is_some());
         self.tracked = out.warning.clone();
         if let Some(warning) = &out.warning {
             // A stopped car beside a pothole already announced is news; a police report that changed subtype is not.
             let category = category_of(warning.spot.kind.clone());
-            let sort = if matches!(category, Category::Hazard | Category::Truck) { warning.spot.kind.clone() } else { format!("{category:?}") };
-            let spoken = self.spoken.iter_mut().find(|s| s.sort == sort && distance(s.at, warning.spot.at) <= SAME_METRES);
+            // Nor is a camera for this driver, by one for the others already told of. The other way round it is: the pair
+            // at one place is told of once.
+            let across = camera_across(warning);
+            let sort = if across {
+                "across".into()
+            } else if matches!(category, Category::Hazard | Category::Truck) {
+                warning.spot.kind.clone()
+            } else {
+                format!("{category:?}")
+            };
+            let same = |s: &Spoken| s.sort == sort || across && s.sort == format!("{:?}", Category::Camera);
+            let spoken = self.spoken.iter_mut().find(|s| same(s) && distance(s.at, warning.spot.at) <= SAME_METRES);
             if let Some(spoken) = spoken {
                 let twice = matches!(category, Category::Camera | Category::Police) && !warning.other_side && !warning.uncertain;
                 if twice && !spoken.closed && warning.distance <= close(fix.speed) {
@@ -716,8 +756,8 @@ impl Alerts {
 
     /// The router's answer to a `RouteCheck`; none if it could not be asked.
     pub fn checked(&self, check: RouteCheck, answer: Option<String>) {
-        let RouteCheck { id, straight, at, category, .. } = check;
-        let within = if category == Category::Police { ON_ROAD_POLICE } else { ON_ROAD };
+        let RouteCheck { id, straight, at, category, other_side, .. } = check;
+        let within = if category == Category::Police || other_side { ON_ROAD_POLICE } else { ON_ROAD };
         self.with(|s| {
             let (asked_ms, from) = s.pending.take().filter(|p| p.0 == id).map_or_else(
                 || s.last.as_ref().map_or((0, at), |f| (f.time_ms, f.at)),
@@ -743,6 +783,10 @@ impl Alerts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn along_route(route: &[Geo], named: &[Named], car: Geo, course: f64, spot: &Spot) -> Option<f64> {
+        on_route(route, named, car, course, spot, false).map(|(along, _)| along)
+    }
 
     fn at(north: f64, east: f64) -> Geo {
         Geo { lat: 52.0 + north / 111_195.0, lon: 21.0 + east / (111_195.0 * 52f64.to_radians().cos()) }
@@ -792,7 +836,7 @@ mod tests {
 
     #[test]
     fn in_front_without_a_route() {
-        let seen = |course: f64, kind: &str, north: f64, bearing| in_front(at(0.0, 0.0), course, &spot("a", kind, at(north, 0.0), bearing), 500.0);
+        let seen = |course: f64, kind: &str, north: f64, bearing| in_front(at(0.0, 0.0), course, &spot("a", kind, at(north, 0.0), bearing), 500.0, false);
         assert!(seen(0.0, "police", 400.0, Some(180.0)));
         assert!(!seen(0.0, "camera", 400.0, Some(180.0)));
         assert!(!seen(180.0, "police", 400.0, None));
@@ -884,10 +928,11 @@ mod tests {
     fn a_camera_for_the_other_direction_is_not_asked_about() {
         let car = at(0.0, 0.0);
         let camera = |bearing| spot("n1", "camera", at(1_500.0, 0.0), Some(bearing));
-        assert!(in_front(car, 0.0, &camera(0.0), 2_000.0));
+        assert!(in_front(car, 0.0, &camera(0.0), 2_000.0, false));
         // The road bends before it gets there: still asked about from afar.
-        assert!(in_front(car, 0.0, &camera(90.0), 2_000.0));
-        assert!(!in_front(car, 0.0, &camera(180.0), 2_000.0));
+        assert!(in_front(car, 0.0, &camera(90.0), 2_000.0, false));
+        assert!(!in_front(car, 0.0, &camera(180.0), 2_000.0, false));
+        assert!(in_front(car, 0.0, &camera(180.0), 2_000.0, true));
     }
 
     #[test]
@@ -922,6 +967,58 @@ mod tests {
         // The same police under a new id, after a merge, is not spoken of again.
         alerts.set_area(vec![spot("b", "police", at(320.0, 0.0), None)], Vec::new());
         assert!(go(100.0, 30).announce.is_none());
+    }
+
+    fn both_ways(spots: Vec<Spot>) -> Alerts {
+        let alerts = engine(spots);
+        alerts.set_settings(AlertSettings { cameras_both: true, ..AlertSettings::default() });
+        alerts
+    }
+
+    #[test]
+    fn a_camera_for_the_other_direction_is_told_of_only_if_asked_for() {
+        // Across the road, to the left.
+        let camera = |kind: &str, east: f64, facing: f64| vec![spot("n1", kind, at(500.0, east), Some(facing))];
+        let go = |alerts: &Alerts, north: f64, t| alerts.on_fix(fix(at(north, 0.0), t, Some(route())));
+        assert!(go(&engine(camera("camera", -25.0, 180.0)), 100.0, 0).coming.is_none());
+        let alerts = both_ways(camera("camera", -25.0, 180.0));
+        assert!(go(&alerts, 100.0, 0).announce.unwrap().other_side);
+        // And no second sound for it.
+        assert!([200.0, 310.0, 400.0].iter().zip(1..).all(|(north, i)| go(&alerts, *north, i * 10).close.is_none()));
+        // One's own is not taken for one, round a bend either; a red light, a crossing road and a road alongside stay out.
+        assert!(!go(&both_ways(camera("camera", 0.0, 0.0)), 100.0, 0).announce.unwrap().other_side);
+        let round = vec![at(0.0, 0.0), at(300.0, 0.0), at(300.0, 50.0), at(0.0, 50.0)];
+        let own = both_ways(vec![spot("n1", "camera", at(200.0, 50.0), Some(180.0))]);
+        assert!(!own.on_fix(fix(at(100.0, 0.0), 0, Some(round))).announce.unwrap().other_side);
+        for (kind, east, facing) in [("red_light", 0.0, 180.0), ("camera", 0.0, 90.0), ("camera", 40.0, 180.0)] {
+            assert!(go(&both_ways(camera(kind, east, facing)), 100.0, 0).coming.is_none(), "{kind} {east} {facing}");
+        }
+    }
+
+    #[test]
+    fn a_camera_for_the_others_never_hides_one_for_this_driver() {
+        let camera = |id: &str, north: f64, facing| spot(id, "camera", at(north, 0.0), Some(facing));
+        let go = |alerts: &Alerts, north: f64, t| alerts.on_fix(fix(at(north, 0.0), t, Some(route())));
+        // Theirs stands first, and is told of first; one's own, 100 metres on, is told of as soon as it is near.
+        let alerts = both_ways(vec![camera("theirs", 600.0, 180.0), camera("own", 700.0, 0.0)]);
+        assert_eq!(go(&alerts, 150.0, 0).announce.unwrap().spot.id, "theirs");
+        let told = go(&alerts, 250.0, 10);
+        assert_eq!((told.announce.unwrap().spot.id, told.warning.unwrap().spot.id), ("own".into(), "own".into()));
+        // A pair at one place is told of once, as one's own.
+        let alerts = both_ways(vec![camera("theirs", 510.0, 180.0), camera("own", 500.0, 0.0)]);
+        assert_eq!(go(&alerts, 20.0, 0).announce.unwrap().spot.id, "own");
+        assert!(go(&alerts, 505.0, 30).announce.is_none());
+    }
+
+    #[test]
+    fn a_camera_for_the_others_is_found_without_a_route_too() {
+        let alerts = both_ways(vec![spot("n1", "camera", at(400.0, -45.0), Some(180.0))]);
+        let go = |t| alerts.on_fix(fix(at(0.0, 0.0), t, None));
+        let check = go(0).check.unwrap();
+        assert!(check.other_side);
+        alerts.checked(check, Some(answer(&[at(0.0, 0.0), at(600.0, 0.0)], &[(1, 0), (4, 1)])));
+        let told = go(1).announce.unwrap();
+        assert!(told.other_side && !told.uncertain);
     }
 
     #[test]
