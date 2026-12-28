@@ -164,6 +164,9 @@ on a road 40-150 m beside one.
   "alerts only" kept them quiet. Nobody has listened to them
 - A jam stretch drawn on the map; light theme of the map and settings; settings and driving in landscape
 
+Before a chime or words over Bluetooth the app plays half a second of silence, as a sleeping link swallows what comes first;
+as a phone call, it waits up to 3 s for the call's link. The order was checked on an emulator, with the phone's speaker.
+
 Not checked: Bluetooth and call-channel output, a tunnel on a phone, anything on a real phone.
 
 Limits:
