@@ -143,7 +143,8 @@ Checked on an emulator against local servers and a command-line "second phone", 
   five seconds
 - Warning cards with distance, the one after next; police on the other side
 - From the chosen 1, 2 or 3 km the next thing is only in the speedometer, silent; card and voice come at 500 m (20 s
-  away at speed). The card only warns, and is swiped away; what a driver knows of the thing is asked once it is passed
+  away at speed). Cameras and police chime once more at 200 m (6 s away at speed), unless switched off or told of less
+  than 5 s before. The card only warns, and is swiped away; what a driver knows of the thing is asked once it is passed
 - Trust stamps: a report of yours that others confirm earns one, asked for 5 to 20 minutes later while the app is in
   use; your next report spends it and is believed at once. Nothing in the app shows how many are held
 - Thanks: when others like what you reported or liked, a card says how many drivers it helped, once no warning is

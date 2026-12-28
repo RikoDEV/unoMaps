@@ -347,6 +347,9 @@ class Watcher(
         next = outcome.next
         section = outcome.section
         outcome.announce?.let(::announce)
+        outcome.close?.let {
+            if (settings.closeBeep && settings.sound(categoryOf(it.spot.kind), it.spot.kind) != Sound.Silent) voice.chime()
+        }
         outcome.events.forEach(::announce)
         // Of a plugin's marker it is asked only if the plugin takes the answer, which no plugin does of a camera.
         outcome.passed?.takeIf {
