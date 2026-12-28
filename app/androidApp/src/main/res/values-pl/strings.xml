@@ -194,6 +194,8 @@
     <string name="reach_normal">2 km</string>
     <string name="reach_long">3 km</string>
     <string name="show_next">Pokazuj też kolejne ostrzeżenie</string>
+    <string name="cameras_both">Fotoradary w przeciwnym kierunku</string>
+    <string name="cameras_both_note">Ostrzega też o fotoradarach dla jadących z naprzeciwka i pokazuje je na planowanej trasie</string>
     <string name="chime_only">Sygnały zamiast komunikatów głosowych</string>
     <string name="quiet_music">Ciszej muzyka podczas komunikatów</string>
     <string name="quiet_music_note">Gdy unoMaps mówi lub daje sygnał</string>

@@ -205,6 +205,8 @@
     <string name="reach_normal">2 km</string>
     <string name="reach_long">3 km</string>
     <string name="show_next">Show the warning after next</string>
+    <string name="cameras_both">Cameras for the other direction</string>
+    <string name="cameras_both_note">Also warns of speed cameras facing oncoming traffic, and shows them on a planned route</string>
     <string name="chime_only">Chimes instead of spoken warnings</string>
     <string name="quiet_music">Quieter music during alerts</string>
     <string name="quiet_music_note">While unoMaps speaks or chimes</string>

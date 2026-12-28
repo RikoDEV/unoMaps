@@ -44,6 +44,8 @@ data class WarningSettings(
     val musicCut: Int = 70,
     /** Chime once more when a camera or police already told of is close. */
     val closeBeep: Boolean = true,
+    /** Also warn of speed cameras for the traffic coming the other way. */
+    val camerasBoth: Boolean = false,
 ) {
     fun sound(category: Category, kind: String? = null): Sound {
         val chosen = sounds[category] ?: Sound.Voice
@@ -51,14 +53,14 @@ data class WarningSettings(
         return if (wordless && chosen == Sound.Voice) Sound.Chime else chosen
     }
 
-    fun alerts(heavy: Boolean) = AlertSettings(off.toList(), reach, showNext, heavy)
+    fun alerts(heavy: Boolean) = AlertSettings(off.toList(), reach, showNext, heavy, camerasBoth)
 
     fun toJson(): String = JSONObject()
         .put("off", JSONArray(off.map { it.name }))
         .put("reach", reach.name).put("next", showNext)
         .put("sounds", JSONObject(sounds.entries.associate { it.key.name to it.value.name }))
         .put("chimeOnly", chimeOnly).put("sayWeight", sayWeight).put("tellPassed", tellPassed).put("swipe", swipe).put("volume", volume).put("output", output.name)
-        .put("droneScan", droneScan).put("quietMusic", quietMusic).put("musicCut", musicCut).put("closeBeep", closeBeep)
+        .put("droneScan", droneScan).put("quietMusic", quietMusic).put("musicCut", musicCut).put("closeBeep", closeBeep).put("camerasBoth", camerasBoth)
         .toString()
 
     companion object {
@@ -85,6 +87,7 @@ data class WarningSettings(
                 quietMusic = o.optBoolean("quietMusic", true),
                 musicCut = o.optInt("musicCut", 70).coerceIn(0, 100),
                 closeBeep = o.optBoolean("closeBeep", true),
+                camerasBoth = o.optBoolean("camerasBoth"),
             )
         }
     }
