@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -36,6 +37,9 @@ enum class MapLook(
     // Last, since the choice is stored by its place in this list.
     Addresses(R.string.map_addresses, without = setOf("poi"), note = R.string.map_addresses_note),
     ;
+
+    /** Whether it has the numbers of buildings on it. */
+    val numbered get() = light == null && HOUSES !in without
 
     fun hosted(night: Boolean) = (if (night) dark else light)?.let { "${BuildConfig.TILES_URL}/styles/$it" }
 }
@@ -70,12 +74,16 @@ private fun bundled(context: Context, dark: Boolean) = own.getOrPut(dark) {
     context.assets.open("style-${if (dark) "dark" else "light"}.json").bufferedReader().use { it.readText() }
 }
 
-private fun style(drawn: String, pin: String?, look: MapLook, buildings: Boolean, marked: Boolean, black: Boolean = false) =
-    made.getOrPut(listOf(drawn, pin, look, buildings, marked, black)) {
+private fun style(
+    drawn: String, pin: String?, look: MapLook, buildings: Boolean, marked: Boolean, black: Boolean = false,
+    numbers: NumberSize = NumberSize.Normal,
+) =
+    made.getOrPut(listOf(drawn, pin, look, buildings, marked, black, numbers)) {
         val pointed = ours(drawn).let { if (pin == null) it else pinned(it, pin) }
         val kept = if (buildings && look.without.isEmpty()) pointed else thin(pointed, look, buildings)
         val named = if (marked) unnamed(kept) else kept
-        if (black) blackened(named) else named
+        val sized = if (numbers == NumberSize.Normal) named else numbered(named, numbers.times)
+        if (black) blackened(sized) else sized
     }
 
 /** Both of our own styles, worked out before the first screen asks for one. */
@@ -108,12 +116,14 @@ fun rememberStyle(dark: Boolean, look: MapLook, buildings: Boolean, marked: Bool
     }
     val pin = (context as App).offline.pin
     val black = dark && Appearance.black
-    return remember(hosted, dark, pin, look, buildings, marked, black) {
-        style(hosted ?: bundled(context, dark), pin, look, buildings, marked, black)
+    val numbers = Appearance.numbers
+    return remember(hosted, dark, pin, look, buildings, marked, black, numbers) {
+        style(hosted ?: bundled(context, dark), pin, look, buildings, marked, black, numbers)
     }
 }
 
 private const val PLACES = "poi"
+private const val HOUSES = "house"
 
 private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content
 
@@ -195,6 +205,19 @@ internal fun unnamed(style: String): String {
         // A style with marks of its own draws its places itself.
         if (fields.text("id") != PLACES || "icon-image" in layout) layer
         else JsonObject(fields + ("layout" to JsonObject(layout + ("visibility" to JsonPrimitive("none")))))
+    }
+    return JsonObject(all + ("layers" to JsonArray(layers))).toString()
+}
+
+/** The style with the numbers of buildings written `times` as large. */
+internal fun numbered(style: String, times: Double): String {
+    val all = Json.parseToJsonElement(style).jsonObject
+    val layers = all.getValue("layers").jsonArray.map { layer ->
+        val fields = layer.jsonObject
+        val layout = fields["layout"]?.jsonObject
+        val size = (layout?.get("text-size") as? JsonPrimitive)?.doubleOrNull
+        if (fields.text("id") != HOUSES || size == null) layer
+        else JsonObject(fields + ("layout" to JsonObject(layout + ("text-size" to JsonPrimitive(size * times)))))
     }
     return JsonObject(all + ("layers" to JsonArray(layers))).toString()
 }

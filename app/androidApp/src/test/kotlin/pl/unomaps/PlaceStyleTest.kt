@@ -37,6 +37,21 @@ class PlaceStyleTest {
     }
 
     @Test
+    fun `only the numbers of buildings change their size`() {
+        for (theme in listOf("light", "dark")) {
+            val style = java.io.File("src/main/assets/style-$theme.json").readText()
+            fun sizes(text: String) = org.json.JSONObject(text).getJSONArray("layers").let { layers ->
+                (0 until layers.length()).map(layers::getJSONObject)
+                    .associate { it.getString("id") to it.optJSONObject("layout")?.opt("text-size")?.toString() }
+            }
+            val before = sizes(style)
+            val after = sizes(numbered(style, 1.8))
+            assertEquals(before - "house", after - "house")
+            assertEquals(before.getValue("house")!!.toDouble() * 1.8, after.getValue("house")!!.toDouble(), 0.001)
+        }
+    }
+
+    @Test
     fun `the black map is grey on black`() {
         fun style(ground: String, water: String, road: String, wide: String) =
             """{"layers":[{"id":"bg","type":"background","paint":{"background-color":"$ground"}},""" +

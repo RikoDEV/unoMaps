@@ -49,11 +49,21 @@ enum class Accent(val label: Int, val hue: Float) {
     }
 }
 
-/** Theme and accent. Held here, as the bubble and the car's screen are coloured by them too. */
+/** How large the map writes the numbers of buildings, against its style. Saved by ordinal too. */
+enum class NumberSize(val label: Int, val times: Double) {
+    Small(R.string.size_small, 0.8),
+    Normal(R.string.size_normal, 1.0),
+    Large(R.string.size_large, 1.4),
+    Largest(R.string.size_largest, 1.8),
+}
+
+/** Theme, accent, and the size of building numbers. Held here, as the bubble and the car's screen are coloured by them too. */
 object Appearance {
     var mode by mutableStateOf(ThemeMode.System)
         private set
     private var wanted by mutableStateOf(Accent.System)
+    var numbers by mutableStateOf(NumberSize.Normal)
+        private set
 
     val accent get() = if (wanted in Accent.shown) wanted else Accent.Teal
     val black get() = mode == ThemeMode.Black
@@ -64,6 +74,12 @@ object Appearance {
         val saved = prefs(context)
         mode = ThemeMode.entries.getOrElse(saved.getInt("theme", 0)) { ThemeMode.System }
         wanted = Accent.entries.getOrElse(saved.getInt("accent", 0)) { Accent.System }
+        numbers = NumberSize.entries.getOrElse(saved.getInt("numbers", NumberSize.Normal.ordinal)) { NumberSize.Normal }
+    }
+
+    fun choose(context: Context, numbers: NumberSize) {
+        this.numbers = numbers
+        prefs(context).edit().putInt("numbers", numbers.ordinal).apply()
     }
 
     fun choose(context: Context, mode: ThemeMode = this.mode, accent: Accent = this.wanted) {

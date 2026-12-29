@@ -706,4 +706,10 @@
     <string name="plugin_settings">Plugin settings</string>
     <string name="privacy_plugins">Plugins</string>
     <string name="privacy_plugins_text">A plugin you turn on is told which map areas are around you and along your routes. It gets your exact position and your reports only if you allow it, and handles them under its own terms.</string>
+    <string name="house_numbers">Building number size</string>
+    <string name="size_small">Small</string>
+    <string name="size_normal">Normal</string>
+    <string name="size_large">Large</string>
+    <string name="size_largest">Largest</string>
+    <string name="words_numbers">house address text bigger</string>
 </resources>

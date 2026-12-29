@@ -122,6 +122,13 @@ fun MapPage(navigator: Navigator, model: MapViewModel) {
     }
     Group(R.string.map_view) {
         row { SwitchRow(it, R.string.buildings_3d, navigator.buildings, R.drawable.ic_s_building, onChange = navigator::showBuildings) }
+        if (navigator.look.numbered) row {
+            ButtonsRow(
+                it, stringResource(R.string.house_numbers), NumberSize.entries, Appearance.numbers,
+                { size -> stringResource(size.label) },
+                leading = { RowIcon(R.drawable.ic_s_number) },
+            ) { size -> Appearance.choose(context, size) }
+        }
     }
     Group(R.string.marker_title) {
         row { MarkerRow(it, Marker.style) { style -> Marker.choose(context, style = style) } }

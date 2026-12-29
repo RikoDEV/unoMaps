@@ -719,4 +719,10 @@
     <string name="plugin_settings">Ustawienia wtyczki</string>
     <string name="privacy_plugins">Wtyczki</string>
     <string name="privacy_plugins_text">Włączona wtyczka dowiaduje się, jakie obszary mapy są wokół Ciebie i wzdłuż Twoich tras. Dokładne położenie i zgłoszenia otrzymuje tylko za Twoją zgodą i przetwarza je na własnych zasadach.</string>
+    <string name="house_numbers">Wielkość numerów budynków</string>
+    <string name="size_small">Małe</string>
+    <string name="size_normal">Zwykłe</string>
+    <string name="size_large">Duże</string>
+    <string name="size_largest">Największe</string>
+    <string name="words_numbers">rozmiar domów adresy adresowe tekst większe</string>
 </resources>

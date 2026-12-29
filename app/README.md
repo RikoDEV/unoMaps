@@ -85,7 +85,7 @@ Works, checked on an emulator only:
   ship no licence file get the one from their repository, kept in `tools/licences`. Before release: the privacy policy is only a [draft](../docs/privacy-policy.md)
 - A warning card can be swiped away, which hides it for that drive
 - Four map styles (ours, ours without shop and place names, ours without those and building numbers, and a detailed one fetched from OpenFreeMap, which
-  falls back to ours without a connection), and 3D buildings can be switched off
+  falls back to ours without a connection), 3D buildings can be switched off, and building numbers come in four sizes
 - Map data credits show for six seconds when the app first draws a map, then fold into a small ⓘ button
 - Lane bar, and in the turn banner the exit number, road numbers and destinations from the signs. The drawn junction
   view was built and then removed: it covered a third of the screen and added little to the lane arrows
