@@ -192,6 +192,14 @@ Limits:
 `SettingsSearch.kt` lists every setting that can be found, with other words it answers to. A new row has to be listed
 there, or `SettingsSearchTest` fails.
 
+## Backups
+Settings → Backup writes one JSON file to a folder the driver picks in Android's own file picker, by hand, daily or
+weekly, and restores from such a file. `Backup.kt` says what is in it: a new setting has to be listed there as backed up
+or left out, or `BackupTest` fails. Anonymous tokens, plugin choices, review keys and downloaded areas are left out. The
+five newest automatic copies are kept. The file is encrypted only if the driver sets a
+password (`BackupLock.kt`: AES-256-GCM, PBKDF2); the phone keeps the key made from it, not the password. Restoring replaces the settings, adds the places,
+vehicles and trips, and restarts the app.
+
 ## Offline areas
 Settings → Offline maps downloads the map of an area with its routing data, places, speed cameras, section control and
 truck limits. The map's address is dated, so the app keeps to the one its areas came

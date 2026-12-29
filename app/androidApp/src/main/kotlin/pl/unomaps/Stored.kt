@@ -3,7 +3,7 @@ package pl.unomaps
 import org.json.JSONArray
 import org.json.JSONObject
 
-/* Saved and recent places. They are kept on the phone only. */
+/* Saved and recent places. They leave the phone only in the backups the driver makes. */
 
 fun placesToJson(places: List<Place>): String = JSONArray(
     places.map {

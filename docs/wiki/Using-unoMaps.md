@@ -35,6 +35,10 @@ is no traffic or live reports, search is simpler, and only the downloaded area i
 ## Finding a setting
 Tap the magnifying glass at the top of **Settings** and type any part of its name; tapping a result opens the page and lights the setting up.
 
+## Backup
+**Settings → Backup** saves your settings, places, trucks, vans and trips to a folder you choose, by hand, daily or weekly,
+and brings them back on this phone or another. Set a password there to encrypt the file; if you
+forget it, the backup cannot be opened. Without one, keep the file somewhere private.
 
 ## Plugins
 

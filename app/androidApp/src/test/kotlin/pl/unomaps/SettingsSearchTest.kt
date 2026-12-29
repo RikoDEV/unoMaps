@@ -46,7 +46,7 @@ class SettingsSearchTest {
     fun everyRowCanBeFound() {
         val dir = File("src/main/kotlin/pl/unomaps")
         val row = Regex("""\b(?:SwitchRow|ChoiceRow|ButtonsRow|SliderRow|ActionRow|NumberRow|Field)\(\s*\w+,\s*(?:stringResource\()?R\.string\.(\w+)""")
-        val rows = listOf("SettingsSheet", "TruckPage", "ServersUi", "About")
+        val rows = listOf("SettingsSheet", "TruckPage", "BackupPage", "ServersUi", "About")
             .flatMap { file -> row.findAll(File(dir, "$file.kt").readText()).map { it.groupValues[1] } }.toSet()
         assertTrue(rows.size > 40)
         val index = Regex("""R\.string\.(\w+)""").findAll(File(dir, "SettingsSearch.kt").readText()).map { it.groupValues[1] }.toSet()

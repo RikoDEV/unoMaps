@@ -12,7 +12,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /** Trips kept at most; the oldest go first. */
-private const val TRIPS_KEPT = 500
+const val TRIPS_KEPT = 500
 
 /** One drive, as the core's recorder hands it out. */
 class Trip(val json: JSONObject) {
@@ -71,7 +71,20 @@ fun overallScore(trips: List<Trip>): Int? = trips.sumOf { it.metres }.takeIf { i
     (trips.sumOf { it.score * it.metres } / all).roundToInt()
 }
 
-/** The driver's trips, in the app's own files and nowhere else (the app is left out of backups). */
+/** The trips in a file, newest first; none where it is missing or damaged. */
+fun readTrips(file: File): List<JSONObject> = runCatching {
+    val all = JSONArray(file.readText())
+    List(all.length()) { all.getJSONObject(it) }
+}.getOrDefault(emptyList())
+
+/** Written beside and then put in place, so that a backup never reads half of it. */
+fun storeTrips(file: File, all: List<JSONObject>) {
+    val fresh = File(file.path + ".new")
+    fresh.writeText(JSONArray(all).toString())
+    if (!fresh.renameTo(file)) throw java.io.IOException("trips not stored")
+}
+
+/** The driver's trips, in the app's own files and in the backups the driver makes, nowhere else. */
 class TripLog(context: Context) {
     private val prefs = context.getSharedPreferences("trips", Context.MODE_PRIVATE)
     private val file = File(context.filesDir, "trips.json")
@@ -115,12 +128,9 @@ class TripLog(context: Context) {
         unfinished.writeText(recorder.save())
     }
 
-    private fun stored(): List<JSONObject> = runCatching {
-        val all = JSONArray(file.readText())
-        List(all.length()) { all.getJSONObject(it) }
-    }.getOrDefault(emptyList())
+    private fun stored(): List<JSONObject> = readTrips(file)
 
-    private fun store(all: List<JSONObject>) = file.writeText(JSONArray(all).toString())
+    private fun store(all: List<JSONObject>) = storeTrips(file, all)
 
     private fun keep(trip: String) = store((listOf(JSONObject(trip)) + stored()).take(TRIPS_KEPT))
 

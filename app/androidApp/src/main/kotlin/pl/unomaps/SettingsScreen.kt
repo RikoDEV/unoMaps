@@ -101,6 +101,7 @@ internal enum class Page(val title: Int, val summary: Int, val icon: Int, val co
     Sound(R.string.sound_label, R.string.summary_sound, R.drawable.ic_volume, Color(0xFF6A1B9A)),
     Map(R.string.settings_map, R.string.summary_map, R.drawable.ic_theme, Color(0xFF00695C)),
     Offline(R.string.offline_title, R.string.summary_offline, R.drawable.ic_s_download, Color(0xFF0277BD)),
+    Backup(R.string.backup_title, R.string.summary_backup, R.drawable.ic_s_backup, Color(0xFF283593)),
     Servers(R.string.servers_title, R.string.summary_servers, R.drawable.ic_server, Color(0xFF455A64)),
     Plugins(R.string.plugins_title, R.string.summary_plugins, R.drawable.ic_s_globe, Color(0xFFAD1457)),
     About(R.string.about, R.string.summary_about, R.drawable.ic_info, Color(0xFF2E7D32)),
@@ -130,6 +131,7 @@ internal fun shapeOf(page: Page): RoundedPolygon = when (page) {
     Page.Sound -> MaterialShapes.Cookie4Sided
     Page.Map -> MaterialShapes.Clover4Leaf
     Page.Offline -> MaterialShapes.Arch
+    Page.Backup -> MaterialShapes.Cookie6Sided
     Page.Servers, Page.FindServers -> MaterialShapes.Square
     Page.Plugins -> MaterialShapes.Gem
     Page.About, Page.Privacy, Page.Licences -> MaterialShapes.Sunny
@@ -201,7 +203,7 @@ fun SettingsScreen(navigator: Navigator, model: MapViewModel, onClose: () -> Uni
                         val focus = LocalFocusManager.current
                             if (typed.isBlank()) {
                             Categories(R.string.settings_driving, listOf(Page.General, Page.Speed, Page.Truck, Page.Alerts, Page.Sound), open)
-                            Categories(R.string.settings_app, listOf(Page.Map, Page.Offline, Page.Servers, Page.Plugins, Page.About), open)
+                            Categories(R.string.settings_app, listOf(Page.Map, Page.Offline, Page.Backup, Page.Servers, Page.Plugins, Page.About), open)
                         } else {
                             FoundSettings(typed, navigator.trucks.all.isNotEmpty(), navigator.look.numbered) { to, what ->
                                 focus.clearFocus()
@@ -218,6 +220,7 @@ fun SettingsScreen(navigator: Navigator, model: MapViewModel, onClose: () -> Uni
                     Page.Sound -> SoundPage(navigator)
                     Page.Map -> MapPage(navigator, model)
                     Page.Offline -> OfflinePage((context.applicationContext as App).offline) { picking = true }
+                    Page.Backup -> BackupPage((context.applicationContext as App).backups, navigator)
                     Page.Servers -> ServersPage(navigator.watcher.community) { open(Page.FindServers) }
                     Page.FindServers -> FindServersPage(navigator.watcher.community)
                     Page.Plugins -> PluginsPage(navigator.watcher.plugins)
@@ -232,11 +235,14 @@ fun SettingsScreen(navigator: Navigator, model: MapViewModel, onClose: () -> Uni
 
 @Composable
 private fun Categories(title: Int, pages: List<Page>, onOpen: (Page) -> Unit) {
+    val backups = (LocalContext.current.applicationContext as App).backups
     Group(title) {
         pages.forEach { page ->
             row { shapes ->
+                // Copies that have stopped being made are told of without the page being opened.
+                val summary = if (page == Page.Backup && backups.failed) R.string.backup_failed else page.summary
                 ActionRow(
-                    shapes, stringResource(page.title), { onOpen(page) }, stringResource(page.summary),
+                    shapes, stringResource(page.title), { onOpen(page) }, stringResource(summary),
                     leading = { ShapeIcon(shapeOf(page), page.colour, page.icon) },
                 )
             }

@@ -143,6 +143,14 @@ internal fun settingsIndex(trucks: Boolean, droneScan: Boolean, numbered: Boolea
     on(Page.Offline, R.string.words_offline)
     row(Page.Offline, R.string.offline_add)
 
+    on(Page.Backup, R.string.words_backup)
+    row(Page.Backup, R.string.backup_folder)
+    row(Page.Backup, R.string.backup_mode, R.string.backup_manual, R.string.backup_daily, R.string.backup_weekly)
+    row(Page.Backup, R.string.backup_password, R.string.backup_password_set)
+    row(Page.Backup, R.string.backup_now)
+    row(Page.Backup, R.string.backup_restore)
+    row(Page.Backup, R.string.backup_elsewhere, R.string.backup_elsewhere_note)
+
     on(Page.Servers)
     row(Page.Servers, R.string.servers_nodes)
     row(Page.Servers, R.string.servers_issuers)

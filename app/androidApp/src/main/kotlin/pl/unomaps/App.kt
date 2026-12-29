@@ -12,6 +12,8 @@ class App : Application() {
 
     val offline by lazy { OfflineAreas(this) }
 
+    val backups by lazy { Backups(this) }
+
     override fun onCreate() {
         super.onCreate()
         // Room for a city's worth of streets, so that where the user has been is drawn without the network. Before
@@ -25,5 +27,6 @@ class App : Application() {
         LocalRouter.init(this, offline.store.root(Held.Tiles), offline::routable)
         PlaceIndex.init(offline.store.root(Held.Places))
         offline.resume()
+        backups.begin()
     }
 }
