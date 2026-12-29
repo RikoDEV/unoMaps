@@ -203,7 +203,7 @@ fun AreaPicker(areas: OfflineAreas, dark: Boolean, at: Point?, onClose: () -> Un
         ) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
         Surface(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).widthIn(max = 640.dp).fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 6.dp,
+            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.onMap, shadowElevation = 6.dp, border = mapRim(),
         ) {
             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

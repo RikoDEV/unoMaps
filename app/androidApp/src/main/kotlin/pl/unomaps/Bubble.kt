@@ -223,8 +223,9 @@ private fun Floating(navigator: Navigator, expanded: Boolean, leaving: Boolean, 
         } else if (expanded) {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                color = MaterialTheme.colorScheme.onMap,
                 shadowElevation = 6.dp,
+                border = mapRim(),
             ) {
                 Row(Modifier.padding(horizontal = 4.dp)) {
                     for ((kind, label) in quick) {

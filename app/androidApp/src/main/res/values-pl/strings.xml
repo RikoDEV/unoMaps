@@ -719,6 +719,13 @@
     <string name="plugin_settings">Ustawienia wtyczki</string>
     <string name="privacy_plugins">Wtyczki</string>
     <string name="privacy_plugins_text">Włączona wtyczka dowiaduje się, jakie obszary mapy są wokół Ciebie i wzdłuż Twoich tras. Dokładne położenie i zgłoszenia otrzymuje tylko za Twoją zgodą i przetwarza je na własnych zasadach.</string>
+    <string name="map_and_sound">Mapa i dźwięk</string>
+    <string name="zoom_in">Przybliż</string>
+    <string name="zoom_out">Oddal</string>
+    <string name="glass">Efekt szkła</string>
+    <string name="glass_note">Rozmyta mapa prześwituje przez przyciski, menu i panele. Wyłącz, jeśli aplikacja się zacina albo chcesz oszczędzać baterię.</string>
+    <!-- More words this setting is found by. -->
+    <string name="words_glass">rozmycie przezroczystość przezroczyste wydajność wolno zacina bateria</string>
     <string name="house_numbers">Wielkość numerów budynków</string>
     <string name="size_small">Małe</string>
     <string name="size_normal">Zwykłe</string>

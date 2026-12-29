@@ -1,7 +1,8 @@
 package pl.unomaps
 
-import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -71,38 +72,16 @@ import kotlinx.coroutines.delay
 @Composable
 fun polish(): Boolean = LocalConfiguration.current.locales[0].language == "pl"
 
-/** The search field over a map, which opens the search. While it is empty it can be spoken to. */
-@Composable
-fun SearchBar(words: String, hint: Int, onClick: () -> Unit, onWords: (String) -> Unit, trailing: @Composable () -> Unit = {}) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(56.dp).shadow(6.dp, CircleShape),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-    ) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_search), null)
-            Text(
-                words.ifEmpty { stringResource(hint) },
-                Modifier.weight(1f).padding(start = 12.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = if (words.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.onSurface,
-            )
-            if (words.isEmpty()) SpeakButton(hint, onWords = onWords)
-            trailing()
-        }
-    }
-}
-
 /**
  * The search, over the whole screen: what has been searched and saved before, what the typed letters could mean, and a
- * way to choose a spot on the map instead.
+ * way to choose a spot on the map instead. `onNearby` is given the kind of place to look for, or null for the saved ones.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SearchPage(model: MapViewModel, near: Point, from: Point?, hint: Int, onPlace: (Place) -> Unit) {
+fun SearchPage(
+    model: MapViewModel, near: Point, from: Point?, hint: Int, truck: Boolean, onNearby: (Category?) -> Unit,
+    onPlace: (Place) -> Unit,
+) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val typed = model.typed
@@ -170,7 +149,7 @@ fun SearchPage(model: MapViewModel, near: Point, from: Point?, hint: Int, onPlac
 
             LazyColumn(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
                 if (words.isEmpty()) {
-                    item { Shortcuts(model.saved, onPlace) }
+                    item { Shortcuts(model.saved, truck, { keyboard?.hide(); onNearby(it) }, onPlace) }
                     items(earlier) { QueryRow(it, "", R.drawable.ic_s_clock, { submit(it) }) { model.type(it, near) } }
                     items(model.recent) { PlaceRow(it, from, "", onPlace) }
                     if (model.recent.isNotEmpty() || model.queries.isNotEmpty()) item {
@@ -210,25 +189,49 @@ fun SearchPage(model: MapViewModel, near: Point, from: Point?, hint: Int, onPlac
     }
 }
 
-/** Home and work, where they are saved: one tap to either. */
+/** What a driver looks for most, large enough to hit while driving; then home and work, where saved, and the other kinds. */
 @Composable
-private fun Shortcuts(saved: List<Place>, onPlace: (Place) -> Unit) {
-    val kept = listOfNotNull(saved.firstOrNull { it.list == SavedList.Home }, saved.firstOrNull { it.list == SavedList.Work })
-    if (kept.isEmpty()) return
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        kept.forEach { place ->
-            AssistChip(
-                onClick = { onPlace(place) },
-                label = { Text(stringResource(place.list.label)) },
-                leadingIcon = { Icon(painterResource(place.list.icon), null, Modifier.size(18.dp)) },
-                shape = CircleShape,
-            )
+private fun Shortcuts(saved: List<Place>, truck: Boolean, onNearby: (Category?) -> Unit, onPlace: (Place) -> Unit) {
+    val large = listOf(null) + if (truck) listOf(Category.TruckFuel, Category.TruckParking, Category.Charging)
+    else listOf(Category.Fuel, Category.Parking, Category.Charging)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(StripGap)) {
+        large.forEachIndexed { i, kind ->
+            val start = if (i == 0) 24.dp else 8.dp
+            val end = if (i == large.lastIndex) 24.dp else 8.dp
+            Surface(
+                { onNearby(kind) }, Modifier.weight(1f).heightIn(min = 76.dp), shape = RoundedCornerShape(start, end, end, start),
+                color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Column(
+                    Modifier.padding(horizontal = 2.dp, vertical = 12.dp), Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                    Alignment.CenterHorizontally,
+                ) {
+                    Icon(painterResource(kind?.icon ?: R.drawable.ic_saved), null, Modifier.size(26.dp))
+                    Text(
+                        stringResource(kind?.label ?: R.string.category_saved), style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
+    val kept = listOfNotNull(saved.firstOrNull { it.list == SavedList.Home }, saved.firstOrNull { it.list == SavedList.Work })
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        kept.forEach { Shortcut(it.list.label, it.list.icon) { onPlace(it) } }
+        Category.entries.filter { it !in large && (!it.truck || truck) }.forEach { Shortcut(it.label, it.icon) { onNearby(it) } }
+    }
 }
+
+@Composable
+private fun Shortcut(label: Int, icon: Int, onClick: () -> Unit) = AssistChip(
+    onClick = onClick,
+    label = { Text(stringResource(label)) },
+    leadingIcon = { Icon(painterResource(icon), null, Modifier.size(18.dp)) },
+    shape = CircleShape,
+)
 
 /** The part already typed is faint, so that what would be added to it stands out. */
 @Composable

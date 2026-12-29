@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -180,11 +181,12 @@ fun Sheet(
         }
     }
 
+    val shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     Surface(
-        modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 12.dp,
+        modifier.fillMaxWidth().glass(shape, 12.dp, THICK, solid = MaterialTheme.colorScheme.surfaceContainer),
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             Modifier.windowInsetsPadding(insets).padding(horizontal = 12.dp).padding(vertical = 6.dp),

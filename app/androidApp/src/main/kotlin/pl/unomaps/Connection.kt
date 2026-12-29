@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.SystemClock
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -162,11 +164,10 @@ fun ConnectionCard(trouble: Trouble, modifier: Modifier = Modifier) {
     }
     Surface(
         onClick = { open = !open },
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.glass(MaterialTheme.shapes.extraLarge, 6.dp, THICK).semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 6.dp,
     ) {
         Row(
             Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
@@ -197,6 +198,6 @@ fun ConnectionCard(trouble: Trouble, modifier: Modifier = Modifier) {
 
 /** The card, on the screens that have no warnings to put it under. */
 @Composable
-fun ConnectionNote(modifier: Modifier = Modifier) {
-    Column(modifier) { Appearing(Connection.trouble) { ConnectionCard(it) } }
+fun ConnectionNote(modifier: Modifier = Modifier, above: Dp = 0.dp) {
+    Column(modifier) { Appearing(Connection.trouble) { Box(Modifier.padding(top = above)) { ConnectionCard(it) } } }
 }

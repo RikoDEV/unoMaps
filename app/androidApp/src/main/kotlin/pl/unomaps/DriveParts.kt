@@ -251,6 +251,7 @@ fun SpeedPill(
         color = if (onCard && colour == SpeedColour.Normal) lerp(plain, Color.Black, if (dark) 0.6f else 0.1f) else plain,
         contentColor = speedContent(colour),
         shadowElevation = if (onCard) 0.dp else 6.dp,
+        border = if (onCard) null else mapRim(),
     ) {
         Column(Modifier.padding(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,7 +302,7 @@ fun SpeedPill(
 
 @Composable
 fun speedBackground(colour: SpeedColour) = when (colour) {
-    SpeedColour.Normal -> MaterialTheme.colorScheme.surfaceContainerLowest
+    SpeedColour.Normal -> MaterialTheme.colorScheme.onMap
     SpeedColour.Amber -> Color(0xFFF9AB00)
     SpeedColour.Red -> Color(0xFFD93025)
 }

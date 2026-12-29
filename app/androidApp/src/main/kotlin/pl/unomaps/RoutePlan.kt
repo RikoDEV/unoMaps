@@ -81,10 +81,10 @@ fun WaypointCard(
     var dragged by remember(places) { mutableStateOf<Int?>(null) }
     var pulled by remember(places) { mutableFloatStateOf(0f) }
     Surface(
-        modifier.fillMaxWidth(),
+        modifier.fillMaxWidth().then(if (onEdit == null) Modifier else Modifier.glass(MaterialTheme.shapes.extraLarge, 6.dp, THICK)),
         shape = MaterialTheme.shapes.extraLarge,
-        color = if (onEdit == null) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
-        shadowElevation = if (onEdit == null) 0.dp else 6.dp,
+        color = if (onEdit == null) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column {
             Row(Modifier.padding(start = if (onBack == null) 16.dp else 0.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {

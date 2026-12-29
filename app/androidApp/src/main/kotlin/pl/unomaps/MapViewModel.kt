@@ -179,6 +179,13 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Chosen on the search page: always looked for, also where it is on the map already. Null: the saved places. */
+    fun shortcut(wanted: Category?, near: Point) {
+        closeSearch()
+        clear()
+        if (wanted == null) showSaved(near) else nearby(wanted, near)
+    }
+
     fun showSaved(near: Point) {
         val again = showingSaved
         clear()

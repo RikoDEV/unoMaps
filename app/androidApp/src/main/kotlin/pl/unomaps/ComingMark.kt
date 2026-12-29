@@ -66,16 +66,27 @@ fun heldAt(spot: Offset, car: Offset, free: Rect, cards: Rect): Offset? {
     return car + way * minOf(out, entering(car, spot, cards) ?: 1f)
 }
 
+/** Whether enough is seen of a mark at `spot`: not past an edge of the `open` map, nor covered, by more than `most`. */
+fun inSight(spot: Offset, open: Rect, covers: List<Rect>, most: Float): Boolean =
+    open.deflate(most).contains(spot) && covers.none { it.deflate(most).run { !isEmpty && contains(spot) } }
+
 /**
  * The next thing on the road, while the map following the car does not reach it or the cards cover it: its mark waits
  * at the edge, pointing the way. The speed pill tells of things kilometres off, and the map shows a few hundred metres.
- * `cards` are where `DriveCards` lie, whose top is where the free part of the map begins.
+ * `cards` are where `DriveCards` lie, and the free part of the map begins at `top`, which is theirs if not given.
+ * Where the map is seen above that too, it is from `seenFrom` on, and `covers` are all the things lying on it.
  */
 @Composable
-fun ComingMark(map: MapState, watcher: Watcher, pose: () -> Pose?, cards: Rect, right: Dp = 0.dp, onLook: (Spot) -> Unit) {
+fun ComingMark(
+    map: MapState, watcher: Watcher, pose: () -> Pose?, cards: Rect, right: Dp = 0.dp, top: Float = cards.top,
+    seenFrom: Float = top, covers: List<Rect> = listOf(cards), onLook: (Spot) -> Unit,
+) {
     val spot = (watcher.warning ?: watcher.coming)?.spot ?: return
     val density = LocalDensity.current
     val lying by rememberUpdatedState(cards)
+    val begins by rememberUpdatedState(top)
+    val seen by rememberUpdatedState(seenFrom)
+    val covering by rememberUpdatedState(covers)
     val held by remember(map, spot, right, density) {
         derivedStateOf {
             val at = pose() ?: return@derivedStateOf null
@@ -91,7 +102,10 @@ fun ComingMark(map: MapState, watcher: Watcher, pose: () -> Pose?, cards: Rect, 
             with(density) {
                 val room = 26.dp.toPx()
                 val width = viewport.size.width.toPx() - right.toPx()
-                val free = Rect(room, lying.top + room, width - room, viewport.size.height.toPx())
+                val open = Rect(0f, seen, width, viewport.size.height.toPx())
+                // Two marks of one thing side by side would look like two things.
+                if (inSight(there, open, covering, 8.dp.toPx())) return@derivedStateOf null
+                val free = Rect(room, begins + room, width - room, viewport.size.height.toPx())
                 heldAt(there, car, free, lying.inflate(room))?.let { it to there - car }
             }
         }

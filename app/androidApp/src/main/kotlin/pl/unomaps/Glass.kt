@@ -11,6 +11,7 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.widthIn
@@ -18,11 +19,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,13 +37,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
@@ -47,6 +51,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -59,11 +66,20 @@ private const val SMALLER = 6
 private const val BLUR = 4
 private const val EACH_MS = 100L
 
-/** What a menu lies on, blurred, and where on the screen the window it was taken from begins. */
+/** How far the blur, done three times over, carries a colour on the screen. */
+private const val REACH = 3 * BLUR * SMALLER
+
+/** What a pane of glass lies on, blurred, and where on the screen the window it was taken from begins. */
 internal class Backdrop {
+    /** The panes lying on it now: only what is under them is copied, and nothing while there are none. */
+    val panes = mutableSetOf<Pane>()
     var picture by mutableStateOf<ImageBitmap?>(null)
     var left = 0
     var top = 0
+}
+
+internal class Pane {
+    var at: LayoutCoordinates? = null
 }
 
 private val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
@@ -71,12 +87,17 @@ private val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 /** Menus of frosted glass. Each group in one is a [MenuCard]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GlassMenu(open: Boolean, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun GlassMenu(
+    open: Boolean, close: () -> Unit,
+    place: DropdownMenuPopupPositionProvider =
+        MenuDefaults.rememberDropdownMenuPopupPositionProvider(MenuAnchorPosition.Below),
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val activity = LocalActivity.current
-    DropdownMenuPopup(open, close) {
+    DropdownMenuPopup(open, close, popupPositionProvider = place) {
         // Only while the menu is there, so nothing is copied otherwise. In high contrast nothing shines through.
         val backdrop = remember { Backdrop() }
-        if (activity != null && !Rider.on) LaunchedEffect(activity) {
+        if (activity != null && glassy()) LaunchedEffect(activity) {
             while (true) {
                 val taken = activity.taken() ?: break
                 val at = IntArray(2).also(activity.window.decorView::getLocationOnScreen)
@@ -90,6 +111,59 @@ fun GlassMenu(open: Boolean, close: () -> Unit, content: @Composable ColumnScope
     }
 }
 
+/** Whether panes let through what is under them: as the user chose, and never in the high contrast of a motorcycle. */
+private fun glassy() = Appearance.glass && !Rider.on
+
+/**
+ * Lets any pane in `content` be of glass while it lies over the map: one copy of the map serves them all. Of the map
+ * only, since a picture of the window would have the panes themselves in it.
+ */
+@Composable
+fun GlassOverMap(content: @Composable () -> Unit) {
+    val activity = LocalActivity.current
+    val owner = LocalLifecycleOwner.current
+    val backdrop = remember { Backdrop() }
+    if (activity != null && glassy()) LaunchedEffect(activity, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var last: Bitmap? = null
+            var was = Rect()
+            while (true) {
+                val map = activity.window.decorView.surface()
+                val under = Rect()
+                for (pane in backdrop.panes) {
+                    val it = pane.at?.takeIf(LayoutCoordinates::isAttached) ?: continue
+                    val from = it.positionOnScreen()
+                    val left = from.x.roundToInt()
+                    val top = from.y.roundToInt()
+                    under.union(Rect(left, top, left + it.size.width, top + it.size.height))
+                }
+                if (map != null && !under.isEmpty) {
+                    val corner = IntArray(2).also(map::getLocationOnScreen)
+                    // With what the blur reaches around them.
+                    val area = Rect(under).apply { offset(-corner[0], -corner[1]); inset(-REACH, -REACH) }
+                    if (area.intersect(0, 0, map.width, map.height) && area.width() >= SMALLER && area.height() >= SMALLER) {
+                        val taken = Bitmap.createBitmap(
+                            area.width() / SMALLER, area.height() / SMALLER, Bitmap.Config.ARGB_8888,
+                        )
+                        // A map that stands still costs no blurring and no drawing.
+                        val copied = copied { PixelCopy.request(map, area, taken, it, main) }
+                        if (copied && (area != was || last?.sameAs(taken) != true)) {
+                            last = taken
+                            was = area
+                            val picture = withContext(Dispatchers.Default) { taken.blurred() }.asImageBitmap()
+                            backdrop.left = corner[0] + area.left
+                            backdrop.top = corner[1] + area.top
+                            backdrop.picture = picture
+                        }
+                    }
+                }
+                delay(EACH_MS)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalBackdrop provides backdrop, content = content)
+}
+
 /** A menu of one group. */
 @Composable
 fun FloatingMenu(open: Boolean, close: () -> Unit, width: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) =
@@ -97,36 +171,51 @@ fun FloatingMenu(open: Boolean, close: () -> Unit, width: Dp = 0.dp, content: @C
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MenuCard(index: Int = 0, count: Int = 1, width: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
+fun MenuCard(
+    modifier: Modifier = Modifier, index: Int = 0, count: Int = 1, width: Dp = 0.dp, shape: Shape? = null,
+    elevation: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit,
+) {
     val shapes = MenuDefaults.groupShape(index, count)
     DropdownMenuGroup(
-        shapes, Modifier.widthIn(min = width).glass(shapes.shape).verticalScroll(rememberScrollState()),
+        shapes, modifier.widthIn(min = width).glass(shape ?: shapes.shape, elevation).verticalScroll(rememberScrollState()),
         containerColor = Color.Transparent, shadowElevation = 0.dp, content = content,
     )
 }
 
-/** A pane over the backdrop: a card's colour let through, with light caught along its upper edge. */
+/**
+ * A pane over the backdrop: a card's colour let through, with light caught along its upper edge. `thick`, from 0 to 1, is
+ * how little shows: more where there is much to read on it. Without glass it is a card of the colour `solid`.
+ */
 @Composable
-private fun Modifier.glass(shape: Shape): Modifier {
-    val backdrop = LocalBackdrop.current
+internal fun Modifier.glass(
+    shape: Shape, elevation: Dp = 8.dp, thick: Float = 0.62f, solid: Color = MaterialTheme.colorScheme.onMap,
+): Modifier {
+    val backdrop = LocalBackdrop.current?.takeIf { glassy() }
+    if (backdrop == null) {
+        val edge = mapRim()
+        return shadow(elevation, shape).clip(shape).background(solid).then(if (edge == null) Modifier else Modifier.border(edge, shape))
+    }
     val tint = MaterialTheme.colorScheme.surfaceContainerHigh
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    var at by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val rim = if (dark) listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f))
+    val pane = remember { Pane() }
+    var place by remember { mutableStateOf<Offset?>(null) }
+    DisposableEffect(backdrop) {
+        backdrop.panes += pane
+        onDispose { backdrop.panes -= pane }
+    }
+    val rim = if (MaterialTheme.colorScheme.dark) DarkRim
     else listOf(Color.White.copy(alpha = 0.9f), Color.Black.copy(alpha = 0.08f))
-    return shadow(8.dp, shape).clip(shape).onGloballyPositioned { at = it }.drawBehind {
-        val picture = backdrop?.picture
-        val here = at?.takeIf { it.isAttached }?.positionOnScreen()
-        if (picture == null || here == null) {
-            drawRect(tint)
-        } else {
+    return shadow(elevation, shape).clip(shape).onGloballyPositioned { pane.at = it; place = it.positionOnScreen() }.drawBehind {
+        val picture = backdrop.picture
+        val here = place
+        drawRect(solid)
+        if (picture != null && here != null) {
             drawImage(
                 picture,
                 dstOffset = IntOffset(backdrop.left - here.x.roundToInt(), backdrop.top - here.y.roundToInt()),
                 dstSize = IntSize(picture.width * SMALLER, picture.height * SMALLER),
                 filterQuality = FilterQuality.Low,
             )
-            drawRect(tint.copy(alpha = 0.62f))
+            drawRect(tint.copy(alpha = thick))
         }
     }.border(1.dp, Brush.verticalGradient(rim), shape)
 }

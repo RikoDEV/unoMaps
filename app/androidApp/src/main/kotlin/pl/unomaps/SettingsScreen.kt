@@ -48,10 +48,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 
-/** The round button in the search bar and what drops from it. There are no accounts: it is where the app is set up. */
+/** The last button of the strip at the top and what drops from it. There are no accounts: it is where the app is set up. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ProfileMenu(
+fun MainMenu(
     navigator: Navigator, model: MapViewModel, open: Boolean, onOpen: (Boolean) -> Unit,
     /** Null where the driving view is already up. */
     onDrive: (() -> Unit)?, onTrips: () -> Unit, onSettings: () -> Unit,
@@ -60,18 +60,13 @@ fun ProfileMenu(
         onOpen(false)
         what()
     }
-    // What drops is placed by what it is in: by the button, not by the whole search bar.
+    // What drops is placed by what it is in: by the button, not by the whole strip.
     Box {
-        FilledTonalIconButton(
-            onClick = { onOpen(true) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(end = 4.dp).size(40.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_person), stringResource(R.string.menu))
-        }
+        TopEnd(R.drawable.ic_menu, R.string.menu) { onOpen(true) }
         // Two groups of the expressive menu: driving, and the app.
         GlassMenu(open, { onOpen(false) }) {
-            // Clear of the search bar, whose end this button is.
-            Spacer(Modifier.height(16.dp))
-            MenuCard(0, 2, width = 260.dp) {
+            Spacer(Modifier.height(8.dp))
+            MenuCard(index = 0, count = 2, width = 260.dp) {
                 val count = if (onDrive == null) 1 else 2
                 Entry(0, count, stringResource(R.string.auto_drive), R.drawable.ic_navigation, { OnOff(navigator.autoDrive) }) {
                     val on = !navigator.autoDrive
@@ -82,7 +77,7 @@ fun ProfileMenu(
                 if (onDrive != null) Entry(1, count, stringResource(R.string.drive_now), R.drawable.ic_speed) { choose(onDrive) }
             }
             Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-            MenuCard(1, 2, width = 260.dp) {
+            MenuCard(index = 1, count = 2, width = 260.dp) {
                 Entry(0, 3, stringResource(R.string.theme, stringResource(model.theme.label)), R.drawable.ic_theme) {
                     model.cycleTheme()
                 }

@@ -108,6 +108,11 @@ fun MapPage(navigator: Navigator, model: MapViewModel) {
     Group(R.string.theme_title) {
         row { ThemeRow(it, model.theme, model::choose) }
         row { AccentRow(it, Appearance.accent) { accent -> Appearance.choose(context, accent = accent) } }
+        row {
+            SwitchRow(it, R.string.glass, Appearance.glass, R.drawable.ic_s_layers, R.string.glass_note) { on ->
+                Appearance.choose(context, glass = on)
+            }
+        }
     }
     Group(R.string.map_style) {
         MapLook.entries.forEach { look ->

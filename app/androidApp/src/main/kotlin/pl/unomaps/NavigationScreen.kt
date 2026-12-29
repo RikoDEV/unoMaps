@@ -1,5 +1,8 @@
 package pl.unomaps
 
+import org.maplibre.compose.camera.CameraUpdate
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.horizontalScroll
@@ -26,21 +29,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -86,12 +86,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.compose.camera.CameraFit
-import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.image
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
-import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.map.MapState
@@ -287,9 +285,15 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
     }
 
     val follow = navigator.driving && following && others == null
+    var zoom by rememberSaveable { mutableDoubleStateOf(0.0) }
+    val zoomBy: (Double) -> Unit = { by ->
+        if (following) zoom = drivingZoom(zoom, by)
+        else scope.launch { map.animateCamera(CameraUpdate(zoom = map.cameraPosition.zoom + by)) }
+    }
     val shown = rememberGlide(
         map, me?.coordinates?.lat, me?.coordinates?.lng, me?.courseOverGround?.degrees?.toDouble(),
-        follow, inPictureInPicture, mapHeight, landscape, shown = pose, held = mapHeld(),
+        follow, inPictureInPicture, mapHeight, landscape, zoom = if (inPictureInPicture) 0.0 else zoom, shown = pose,
+        held = mapHeld(),
     ) { if (navigator.driving) current.map { Point(it.lat, it.lng) } else emptyList() }
     DisposableEffect(navigator.driving, navigator.keepScreenOn) {
         view.keepScreenOn = navigator.driving && navigator.keepScreenOn
@@ -352,7 +356,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                     bottom = sheet,
                 )
             },
-            overlay = { if (!inPictureInPicture) Credits() },
+            overlay = { if (!inPictureInPicture) Credits(inLine = navigator.driving && others == null) },
             // Only the places of the route while it is being put together: no others to mistake for its stops.
             // Nor in the small window, which has no room for them.
             places = !choosing && !inPictureInPicture,
@@ -486,31 +490,15 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
 
         Column(column.align(Alignment.BottomEnd), horizontalAlignment = Alignment.End) {
             if (navigator.driving && others == null) {
-                // The question takes the buttons' place for the few seconds it is up.
                 AskCard(navigator.watcher, Modifier.padding(horizontal = 6.dp).padding(bottom = 6.dp))
-                // Re-centre beside the buttons, not under them: appearing, it must not move them.
-                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 6.dp)) {
-                    if (navigator.watcher.ask == null) Column(
-                        Modifier.align(Alignment.BottomEnd),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        SoundButton(navigator)
-                        ReportButton(navigator.watcher)
-                    }
-                    if (!following) {
-                        ExtendedFloatingActionButton(
-                            onClick = { following = true },
-                            icon = { Icon(painterResource(R.drawable.ic_navigation), null) },
-                            text = { Text(stringResource(R.string.recentre)) },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
+                if (!following) Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp)) {
+                    RecentreButton { following = true; zoom = 0.0 }
                 }
                 Notice(navigator.watcher, Modifier.padding(bottom = 6.dp))
-                Box(Modifier.fillMaxWidth().padding(horizontal = 48.dp).padding(bottom = 4.dp), Alignment.Center) {
-                    navigator.roadName?.takeIf { trip != null }?.let { RoadName(it) }
-                }
+                DriveLine(
+                    navigator, navigator.roadName?.takeIf { trip != null },
+                    Modifier.padding(horizontal = 8.dp).padding(bottom = 6.dp), onZoom = zoomBy,
+                )
             }
             val several = !navigator.driving && !landscape && navigator.routes.size > 1
             // With the stops being edited there is a sheet only where there are routes to choose among.
@@ -564,9 +552,10 @@ private fun RouteLabels(
             onClick = { onPick(i) },
             modifier = Modifier.offset(at.x - 36.dp, y - 40.dp),
             shape = RoundedCornerShape(14.dp, 14.dp, 14.dp, 2.dp),
-            color = if (i == picked) RouteColour else MaterialTheme.colorScheme.surfaceContainerLowest,
+            color = if (i == picked) RouteColour else MaterialTheme.colorScheme.onMap,
             contentColor = if (i == picked) Color.White else MaterialTheme.colorScheme.onSurface,
             shadowElevation = 6.dp,
+            border = mapRim(),
         ) {
             Text(
                 formatDuration(seconds(routes[i])),
@@ -641,10 +630,10 @@ private fun label(kind: AheadKind) = when (kind) {
 internal fun AheadButton(next: Upcoming, modifier: Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.glass(MaterialTheme.shapes.large, 6.dp),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shadowElevation = 6.dp,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             Modifier.widthIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 8.dp),
@@ -665,9 +654,10 @@ internal fun AheadButton(next: Upcoming, modifier: Modifier, onClick: () -> Unit
 @Composable
 internal fun AheadCard(coming: List<Upcoming>, canAdd: (Place) -> Boolean, onAdd: (Place) -> Unit, onClose: () -> Unit) {
     Surface(
+        Modifier.glass(MaterialTheme.shapes.large, 6.dp, THICK),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shadowElevation = 6.dp,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp)) {
             Column(Modifier.weight(1f)) {
@@ -886,29 +876,27 @@ private fun ColumnScope.Preview(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Gives the map back to the drive after it has been moved by hand, at the usual zoom, as in the car. */
 @Composable
-fun RoundButton(icon: Int, label: Int, onClick: () -> Unit) {
-    FilledIconButton(
+fun RecentreButton(onClick: () -> Unit) {
+    ExtendedFloatingActionButton(
         onClick = onClick,
-        shapes = IconButtonDefaults.shapes(),
-        modifier = Modifier.size(44.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-    ) { Icon(painterResource(icon), stringResource(label), Modifier.size(22.dp)) }
+        icon = { Icon(painterResource(R.drawable.ic_navigation), null) },
+        text = { Text(stringResource(R.string.recentre)) },
+    )
 }
 
 @Composable
 fun RoadName(road: String) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 4.dp) {
+    // Two lines for a long one: it shares its own with the buttons.
+    val shape = RoundedCornerShape(14.dp)
+    Surface(Modifier.glass(shape, 4.dp), shape = shape, color = Color.Transparent) {
         Text(
             road,
             Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

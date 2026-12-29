@@ -1,5 +1,7 @@
 package pl.unomaps
 
+import org.maplibre.compose.camera.CameraUpdate
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.LaunchedEffect
@@ -17,12 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +37,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -71,27 +67,37 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
     }
 
     val pose = remember { mutableStateOf<Pose?>(null) }
+    var pill by remember { mutableStateOf(Rect.Zero) }
     var cards by remember { mutableStateOf(Rect.Zero) }
+    var strip by remember { mutableStateOf(Rect.Zero) }
     var facts by remember { mutableStateOf(emptyList<RoadFact>()) }
     val map = onSharedMap("drive") {
         if (!following) CarLayer({ pose.value }, inPictureInPicture)
         TrafficLayers(traffic)
         ReportLayers(navigator.watcher.area)
     }
-    val shown = rememberGlide(map, here?.lat, here?.lon, here?.bearing, following, inPictureInPicture, mapHeight, landscape, shown = pose, held = mapHeld())
+    var zoom by rememberSaveable { mutableDoubleStateOf(0.0) }
+    val zoomBy: (Double) -> Unit = { by ->
+        if (following) zoom = drivingZoom(zoom, by)
+        else scope.launch { map.animateCamera(CameraUpdate(zoom = map.cameraPosition.zoom + by)) }
+    }
+    val shown = rememberGlide(
+        map, here?.lat, here?.lon, here?.bearing, following, inPictureInPicture, mapHeight, landscape,
+        zoom = if (inPictureInPicture) 0.0 else zoom, shown = pose, held = mapHeld(),
+    )
     DisposableEffect(navigator.keepScreenOn) {
         view.keepScreenOn = navigator.keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
     BackHandler { navigator.stopCruise() }
-    // Words searched for, or a spot to choose on the map, are shown by the map screen: the drive ends for them.
+    // What was searched for, or a spot to choose on the map, is shown by the map screen: the drive ends for them.
     var searched by remember { mutableStateOf(false) }
     LaunchedEffect(model.searching) {
         if (model.searching) {
             searched = true
         } else if (searched) {
             searched = false
-            if (model.query.isNotEmpty() || model.picking) navigator.stopCruise()
+            if (model.query.isNotEmpty() || model.category != null || model.showingSaved || model.picking) navigator.stopCruise()
         }
     }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -103,7 +109,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
     Box(Modifier.fillMaxSize().onSizeChanged { mapHeight = it.height }) {
         MapUnder(
             viewportInsets = PaddingValues(bottom = if (inPictureInPicture) SmallPanelHeight else 76.dp),
-            overlay = { if (!inPictureInPicture) Credits(corner = true) },
+            overlay = { if (!inPictureInPicture) Credits(corner = true, inLine = true) },
             // A drag hands the map to the user; the re-centre button gives it back. On the map itself, not the whole
             // screen, so that a swipe on a card over it is not taken for one.
             interactions = MapInteractions {
@@ -125,15 +131,24 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
             SmallPanel(navigator, Modifier.align(Alignment.BottomCenter))
             return@Box
         }
-        if (following) ComingMark(map, navigator.watcher, { shown.value }, cards, onLook = look)
+        if (following) ComingMark(
+            // The map is seen beside a card, but not through the buttons on the first line.
+            map, navigator.watcher, { shown.value }, if (cards.isEmpty) pill else Rect(pill.left, pill.top, maxOf(pill.right, cards.right), cards.bottom),
+            top = strip.bottom, seenFrom = 0f, covers = listOf(pill, cards, strip), onLook = look,
+        )
 
         Column(
-            Modifier.align(Alignment.TopStart).statusBarsPadding().padding(6.dp).widthIn(max = 420.dp),
+            Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // As far in from the edges as on the map screen.
-            Box(Modifier.padding(6.dp)) {
-                SearchBar("", R.string.search_hint, onClick = {
+            // The speed stays here whatever comes up under it: a driver finds it without looking for it.
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    Box(Modifier.onGloballyPositioned { pill = it.boundsInRoot() }) {
+                        SpeedPill(navigator, look, navigator.watcher::wrongLimit)
+                    }
+                }
+                SearchStrip(false, "", R.string.search_hint, onSearch = {
                     // Nothing left over from before the drive is mistaken for what is searched for now.
                     model.clear()
                     model.openSearch()
@@ -141,66 +156,45 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
                     model.submit(it, here?.let { at -> Point(at.lat, at.lon) } ?: start)
                     // What was found is shown by the map screen.
                     navigator.stopCruise()
-                }) {
-                    ProfileMenu(
+                }, modifier = Modifier.onGloballyPositioned { strip = it.boundsInRoot() }) {
+                    MainMenu(
                         navigator, model, menu, { menu = it },
                         onDrive = null, onTrips = { trips = true }, onSettings = { settings = true },
                     )
                 }
             }
-            DriveCards(navigator.watcher, Modifier.onGloballyPositioned { cards = it.boundsInRoot() }, onLook = look) {
-                    SpeedPill(navigator, look, navigator.watcher::wrongLimit)
-                }
+            DriveCards(navigator.watcher, Modifier.onGloballyPositioned { cards = it.boundsInRoot() }, onLook = look)
             RoadFacts(facts, { facts = emptyList() })
         }
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(8.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // The question takes the buttons' place for the few seconds it is up.
             AskCard(navigator.watcher)
-            // Re-centre beside the buttons, not under them: appearing, it must not move what a thumb is reaching for.
-            Box(Modifier.fillMaxWidth()) {
-                if (navigator.watcher.ask == null) Column(
-                    Modifier.align(Alignment.BottomEnd),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    SoundButton(navigator)
-                    ReportButton(navigator.watcher)
-                }
-                if (!following) {
-                    ExtendedFloatingActionButton(
-                        onClick = { following = true },
-                        icon = { Icon(painterResource(R.drawable.ic_navigation), null) },
-                        text = { Text(stringResource(R.string.recentre)) },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
-            }
+            if (!following) RecentreButton { following = true; zoom = 0.0 }
             Notice(navigator.watcher)
-            // The road's name in the middle of the screen, whatever stands beside it.
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    RoadName(
-                        navigator.roadName?.takeIf { !navigator.vague } ?: stringResource(
-                            when {
-                                !rememberLocationOn() -> R.string.location_off
-                                navigator.vague -> R.string.gps_vague
-                                here == null -> R.string.waiting_for_gps
-                                else -> R.string.drive_mode
-                            },
-                        ),
-                    )
-                }
-            }
+            DriveLine(
+                navigator,
+                navigator.roadName?.takeIf { !navigator.vague } ?: stringResource(
+                    when {
+                        !rememberLocationOn() -> R.string.location_off
+                        navigator.vague -> R.string.gps_vague
+                        here == null -> R.string.waiting_for_gps
+                        else -> R.string.drive_mode
+                    },
+                ),
+                onZoom = zoomBy,
+            )
         }
     }
     if (model.searching && !inPictureInPicture) {
         BackHandler { model.closeSearch() }
         val car = here?.let { Point(it.lat, it.lon) }
-        SearchPage(model, near = car ?: start, from = car, hint = R.string.search_hint) { place ->
+        SearchPage(
+            model, near = car ?: start, from = car, hint = R.string.search_hint, truck = navigator.trucks.driving,
+            onNearby = { model.shortcut(it, car ?: start) },
+        ) { place ->
             keyboard?.hide()
             model.closeSearch()
             model.choose(place)

@@ -50,7 +50,8 @@ private const val READ_MS = 6_000L
  * button, which OpenStreetMap's attribution guidelines allow.
  */
 @Composable
-fun Credits(corner: Boolean = false, folded: Boolean = false) {
+fun Credits(corner: Boolean = false, folded: Boolean = false, inLine: Boolean = false) {
+    // `inLine`: the button is the first thing in the bottom line of a driving screen; the names open above that line.
     // `folded`: a card's small map, which the names would cover much of. The guidelines allow it to start folded.
     var open by remember { mutableStateOf(!credited && !folded) }
     LaunchedEffect(Unit) {
@@ -66,7 +67,8 @@ fun Credits(corner: Boolean = false, folded: Boolean = false) {
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(4.dp),
     ) {
         // Open, they stand clear of the road name in the middle of the bottom edge.
-        val lift = if (open && !folded) 44.dp else 0.dp
+        // In a driving line the button is level with the others there.
+        val lift = if (inLine) 12.dp else if (open && !folded) 44.dp else 0.dp
         Row(
             Modifier.align(Alignment.BottomStart).padding(end = 72.dp, bottom = lift),
             verticalAlignment = Alignment.CenterVertically,
@@ -86,24 +88,30 @@ fun Credits(corner: Boolean = false, folded: Boolean = false) {
                     }
                 }
             }
-            AnimatedVisibility(open) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    Text(
-                        buildAnnotatedString {
-                            mapSources.forEachIndexed { i, (name, url) ->
-                                if (i > 0) append("  ")
-                                withLink(LinkAnnotation.Url(url)) { append(name) }
-                            }
-                        },
-                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
+            if (!inLine) AnimatedVisibility(open) { Names() }
         }
+        if (inLine) {
+            AnimatedVisibility(open, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = DriveLineHeight + 10.dp)) { Names() }
+        }
+    }
+}
+
+@Composable
+private fun Names() {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Text(
+            buildAnnotatedString {
+                mapSources.forEachIndexed { i, (name, url) ->
+                    if (i > 0) append("  ")
+                    withLink(LinkAnnotation.Url(url)) { append(name) }
+                }
+            },
+            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+        )
     }
 }

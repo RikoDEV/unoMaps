@@ -4,7 +4,6 @@ import org.maplibre.compose.expressions.dsl.switch
 import org.maplibre.compose.expressions.dsl.case
 import androidx.compose.runtime.key
 import uniffi.unomaps_core.CarBrand
-import uniffi.unomaps_core.Spot
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,7 +45,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -281,7 +280,7 @@ private const val IDLE_MS = 20_000L
 /** The button, and the sheet of things to report: one tap for the usual, two for the rest. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ReportButton(watcher: Watcher, modifier: Modifier = Modifier) {
+fun ReportButton(watcher: Watcher) {
     // The position is taken at the tap on the button, not when the type is chosen.
     var at by remember { mutableStateOf<Fix?>(null) }
     var open by remember { mutableStateOf(false) }
@@ -301,11 +300,10 @@ fun ReportButton(watcher: Watcher, modifier: Modifier = Modifier) {
         }
         counting = false
     }
-    FloatingActionButton(
-        onClick = { at = watcher.current(); otherSide = false; group = null; unmarked = false; open = true },
-        modifier = modifier,
-        containerColor = Color(0xFFEF6C00),
-        contentColor = Color.White,
+    // The end of the strip, wider than the rest of it.
+    PartSurface(
+        ReportWidth, RoundedCornerShape(6.dp, 26.dp, 26.dp, 6.dp), Color(0xFFEF6C00), Color.White,
+        { at = watcher.current(); otherSide = false; group = null; unmarked = false; open = true },
     ) {
         val motion = MaterialTheme.motionScheme
         AnimatedContent(
@@ -330,7 +328,7 @@ fun ReportButton(watcher: Watcher, modifier: Modifier = Modifier) {
                     Icon(painterResource(R.drawable.ic_person), null, Modifier.size(16.dp))
                 }
             } else {
-                Icon(painterResource(R.drawable.ic_report), stringResource(R.string.report))
+                Icon(painterResource(R.drawable.ic_report), stringResource(R.string.report), Modifier.size(28.dp))
             }
         }
     }

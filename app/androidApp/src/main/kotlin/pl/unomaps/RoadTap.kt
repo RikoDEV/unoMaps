@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -82,7 +84,7 @@ fun MapState.tapped(event: ClickEvent): Pair<Point, Double>? {
 
 /** What was tapped, in words. It goes away by itself, or at a tap. */
 @Composable
-fun RoadFacts(facts: List<RoadFact>, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun RoadFacts(facts: List<RoadFact>, onClose: () -> Unit, modifier: Modifier = Modifier, above: Dp = 0.dp) {
     Column(modifier) {
         Appearing(facts.ifEmpty { null }) { shown ->
             LaunchedEffect(shown) {
@@ -91,11 +93,10 @@ fun RoadFacts(facts: List<RoadFact>, onClose: () -> Unit, modifier: Modifier = M
             }
             Surface(
                 onClick = onClose,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.padding(top = above).glass(MaterialTheme.shapes.extraLarge, 6.dp, THICK).semantics { liveRegion = LiveRegionMode.Polite },
                 shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                color = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                shadowElevation = 6.dp,
             ) {
                 Column(Modifier.padding(12.dp).padding(end = 8.dp), Arrangement.spacedBy(10.dp)) {
                     shown.take(4).forEach { FactRow(it) }

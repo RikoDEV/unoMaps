@@ -68,7 +68,9 @@ Works, checked on an emulator only:
 - Driving screen: turn banner with lanes, limit and speed in one pill at the top left, a car
   that glides between position fixes, a camera that follows it until you move the map, then a re-centre button
 - Turn-by-turn in Polish or English with spoken instructions, including which lanes to take
-- Sound button with three choices: muted, alerts only (no turn instructions), all; remembered between drives
+- One button for zoom and sound, and one for reports, at the bottom beside the road's name
+- A road that goes by a number shows it as its sign does, in the colours of the country it is in (Europe; plain white elsewhere)
+- Three choices of sound under it: muted, alerts only (no turn instructions), all; remembered between drives
 - Automatic new route after leaving the old one
 - Speed: current speed and limit, amber over the limit, red over the tolerance. Settings for tolerance (km/h or percent,
   one or per kind of road), sound (chime, voice, none), vibration, repeats, the stronger warning at 50 km/h over,
@@ -76,7 +78,11 @@ Works, checked on an emulator only:
 - Traffic lights along the route on the driving map
 - The next camera or report waits at the edge of the map, pointing the way, while the map following the car does not reach
   it or a card covers it (phone and car screen)
-- Profile button in the search bar: drive now, theme, settings (a full screen), and a switch, on by default, that opens
+- Search, voice and menu are glass buttons in the top right corner of every map but the route's. Off the road the search takes
+  the whole line, with shortcuts under it; while driving the speed is on that line, and the shortcuts are on the search page
+- Buttons, menus and panels over the map are of glass: one small copy of the map, ten times a second at most, is blurred for
+  all of them. It can be switched off, and is off from the start on phones with little memory. Speed and warnings stay solid
+- Menu button beside the search: drive now, theme, settings (a full screen), and a switch, on by default, that opens
   the app straight into driving mode
 - While that switch is on the map follows as driving does, the car turned the way it goes, and goes back to driving ten
   seconds after you move off with the map left alone. The back gesture leaves driving mode

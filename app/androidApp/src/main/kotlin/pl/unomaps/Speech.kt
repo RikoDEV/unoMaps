@@ -39,12 +39,11 @@ private fun Context.listens() =
 /** The first thing heard that has any words in it. */
 fun heardWords(heard: List<String?>?): String? = heard?.firstNotNullOfOrNull { it?.trim()?.ifEmpty { null } }
 
-/** The microphone of a search field. Not there on a phone with nothing to turn speech into words. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** What a microphone button does. Null on a phone with nothing to turn speech into words. */
 @Composable
-fun SpeakButton(hint: Int, onPress: () -> Unit = {}, onWords: (String) -> Unit) {
+fun rememberListening(hint: Int, onWords: (String) -> Unit): (() -> Unit)? {
     val context = LocalContext.current
-    if (!remember { context.listens() }) return
+    if (!remember { context.listens() }) return null
     val search by rememberUpdatedState(onWords)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
         if (answer.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
@@ -52,16 +51,22 @@ fun SpeakButton(hint: Int, onPress: () -> Unit = {}, onWords: (String) -> Unit) 
     }
     val language = LocalConfiguration.current.locales[0].toLanguageTag()
     val prompt = stringResource(hint)
-    IconButton(
-        onClick = {
-            onPress()
-            try {
-                launcher.launch(listening(language, prompt))
-            } catch (gone: ActivityNotFoundException) {
-                Log.w("unoMaps", "nothing to listen with", gone)
-                Toast.makeText(context, R.string.speak_cannot, Toast.LENGTH_SHORT).show()
-            }
-        },
-        shapes = IconButtonDefaults.shapes(),
-    ) { Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.speak_search)) }
+    return {
+        try {
+            launcher.launch(listening(language, prompt))
+        } catch (gone: ActivityNotFoundException) {
+            Log.w("unoMaps", "nothing to listen with", gone)
+            Toast.makeText(context, R.string.speak_cannot, Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+/** The microphone of a search field. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SpeakButton(hint: Int, onPress: () -> Unit = {}, onWords: (String) -> Unit) {
+    val listen = rememberListening(hint, onWords) ?: return
+    IconButton(onClick = { onPress(); listen() }, shapes = IconButtonDefaults.shapes()) {
+        Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.speak_search))
+    }
 }

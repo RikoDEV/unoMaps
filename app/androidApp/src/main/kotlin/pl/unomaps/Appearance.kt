@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import androidx.compose.material3.ColorScheme
@@ -57,12 +58,15 @@ enum class NumberSize(val label: Int, val times: Double) {
     Largest(R.string.size_largest, 1.8),
 }
 
-/** Theme, accent, and the size of building numbers. Held here, as the bubble and the car's screen are coloured by them too. */
+/** Theme and accent, glass or not, and the size of building numbers. Held here, as the bubble and the car's screen are coloured by them too. */
 object Appearance {
     var mode by mutableStateOf(ThemeMode.System)
         private set
     private var wanted by mutableStateOf(Accent.System)
     var numbers by mutableStateOf(NumberSize.Normal)
+        private set
+    /** Whether what lies on the map lets it through, blurred. */
+    var glass by mutableStateOf(true)
         private set
 
     val accent get() = if (wanted in Accent.shown) wanted else Accent.Teal
@@ -75,6 +79,13 @@ object Appearance {
         mode = ThemeMode.entries.getOrElse(saved.getInt("theme", 0)) { ThemeMode.System }
         wanted = Accent.entries.getOrElse(saved.getInt("accent", 0)) { Accent.System }
         numbers = NumberSize.entries.getOrElse(saved.getInt("numbers", NumberSize.Normal.ordinal)) { NumberSize.Normal }
+        // Copying and blurring the map all the time is much to ask of the weakest phones.
+        glass = saved.getBoolean("glass", !context.getSystemService(ActivityManager::class.java).isLowRamDevice)
+    }
+
+    fun choose(context: Context, glass: Boolean) {
+        this.glass = glass
+        prefs(context).edit().putBoolean("glass", glass).apply()
     }
 
     fun choose(context: Context, numbers: NumberSize) {

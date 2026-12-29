@@ -37,10 +37,9 @@ fun Compass(map: MapState, modifier: Modifier = Modifier) {
     AnimatedVisibility(shown, modifier, enter = fadeIn(), exit = fadeOut()) {
         Surface(
             onClick = { scope.launch { map.animateCamera(CameraUpdate(bearing = 0.0, pitch = 0.0)) } },
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(48.dp).glass(CircleShape, 3.dp),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            shadowElevation = 3.dp,
+            color = Color.Transparent,
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(

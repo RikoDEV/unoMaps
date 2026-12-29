@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,21 +96,23 @@ val SectionWithin = Color(0xFF1E7B34)
 val SectionFast = Color(0xFFF9AB00)
 val SectionOver = Color(0xFFD93025)
 
+/** With `snug` only as wide as what it says, so that the map beside it is seen. */
 @Composable
-private fun Flyout(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Flyout(modifier: Modifier = Modifier, snug: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier.fillMaxWidth(),
+        if (snug) modifier.width(IntrinsicSize.Max) else modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = MaterialTheme.colorScheme.onMap,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = 6.dp,
+        border = mapRim(),
     ) { Column(content = content) }
 }
 
 /** The strip along the bottom of a card, as under the turn banner. */
 @Composable
 private fun Strip(
-    colour: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    colour: Color = MaterialTheme.colorScheme.onMapStrip,
     content: Color = MaterialTheme.colorScheme.onSurface,
     inside: @Composable () -> Unit,
 ) {
@@ -154,7 +158,7 @@ private fun Tag(text: String) {
 @Composable
 private fun WarningCard(
     warning: Warning, next: Warning?, onSkip: () -> Unit, onLook: ((Spot) -> Unit)?,
-    speed: @Composable () -> Unit, section: SectionView?,
+    speed: @Composable () -> Unit, section: SectionView?, limit: Int?,
 ) {
     // A new state for each warning, or the next one would arrive already swiped away.
     key(warning.spot.id) {
@@ -162,16 +166,16 @@ private fun WarningCard(
             rememberSwipeToDismissBoxState(),
             backgroundContent = {},
             onDismiss = { onSkip() },
-        ) { WarningContent(warning, next, onLook, speed, section) }
+        ) { WarningContent(warning, next, onLook, speed, section, limit) }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WarningContent(
-    warning: Warning, next: Warning?, onLook: ((Spot) -> Unit)?, speed: @Composable () -> Unit, section: SectionView?,
+    warning: Warning, next: Warning?, onLook: ((Spot) -> Unit)?, speed: @Composable () -> Unit, section: SectionView?, limit: Int?,
 ) {
-    Flyout {
+    Flyout(snug = true) {
         Row(
             Modifier.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -182,17 +186,19 @@ private fun WarningContent(
             val look = if (onLook == null) Modifier else Modifier.clip(MaterialTheme.shapes.large)
                 .clickable(onClickLabel = stringResource(R.string.show_on_map)) { onLook(warning.spot) }
             Row(
-                Modifier.weight(1f).then(look),
+                // Room at the end, or the rounded corners would cut into the words.
+                Modifier.weight(1f, fill = false).then(look).padding(end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Badge(categoryOf(warning.spot.kind), kindGlyph(warning.spot.kind), 52.dp)
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f, fill = false)) {
                     Text(formatDistance(warning.distance), style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 1)
                     // One line of words for what it is and what qualifies that: chips of their own made the card tall.
                     Text(
                         listOfNotNull(
                             spotName(LocalContext.current, warning.spot),
+                            limit?.let { "$it km/h" },
                             stringResource(R.string.other_side).takeIf { warning.otherSide },
                             stringResource(R.string.unconfirmed).takeIf { !warning.spot.confirmed },
                             PluginNames.of(warning.spot.id),
@@ -316,7 +322,7 @@ private fun stateColours(state: SectionState): Pair<Color, Color> = when (state)
     SectionState.WITHIN -> SectionWithin to Color.White
     SectionState.FAST -> SectionFast to Color.Black
     SectionState.OVER, SectionState.LOST -> SectionOver to Color.White
-    SectionState.UNKNOWN -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurface
+    SectionState.UNKNOWN -> MaterialTheme.colorScheme.onMapStrip to MaterialTheme.colorScheme.onSurface
 }
 
 /**
@@ -377,7 +383,7 @@ private fun SectionCard(view: SectionView, speed: @Composable () -> Unit) {
         if (line != null) {
             val alarm = view.state == SectionState.OVER || view.state == SectionState.LOST
             Strip(
-                if (alarm) colour else MaterialTheme.colorScheme.surfaceContainerHigh,
+                if (alarm) colour else MaterialTheme.colorScheme.onMapStrip,
                 if (alarm) ink else MaterialTheme.colorScheme.onSurface,
             ) { Text(line, style = MaterialTheme.typography.titleSmall) }
         }
@@ -459,11 +465,11 @@ private fun ThanksCard(thanks: Thanks, onShown: () -> Unit) {
     }
 }
 
-/** `speed` is the speed pill: above the cards, except in a section, whose card holds it. */
+/** `speed` is the speed pill: above the cards, or in the one that is up. Null where the screen has a place of its own for it. */
 @Composable
 fun DriveCards(
     watcher: Watcher, modifier: Modifier = Modifier, onLook: ((Spot) -> Unit)? = null,
-    speed: @Composable () -> Unit,
+    speed: (@Composable () -> Unit)? = null,
 ) {
     // On its side the screen has the road in the middle: keep the cards clear of the car.
     val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -472,15 +478,16 @@ fun DriveCards(
         // The gap is inside each card's wrapper, so that an absent card leaves none.
         val gap = Modifier.padding(bottom = 6.dp)
         // A card about the road holds the speed itself, so that there is one thing to read and not two.
-        if (watcher.section == null && watcher.warning == null) Box(gap) { speed() }
+        if (speed != null && watcher.section == null && watcher.warning == null) Box(gap) { speed() }
         // With a warning up, the section is a line on the warning's card. Neither holds the speed as it leaves.
         Appearing(watcher.section.takeIf { watcher.warning == null }) {
-            Box(gap) { SectionCard(it) { if (watcher.warning == null) speed() } }
+            Box(gap) { SectionCard(it) { if (watcher.warning == null) speed?.invoke() } }
         }
         Appearing(watcher.warning) { Box(gap) { WarningCard(
                     it, watcher.next, { watcher.skip(it.spot) }, onLook,
-                    speed = { if (watcher.warning != null) speed() },
+                    speed = { if (watcher.warning != null) speed?.invoke() },
                     section = watcher.section,
+                    limit = watcher.limitThere(it),
                 ) } }
         // Never in the way of a warning: it waits.
         Appearing(watcher.thanks.takeIf { watcher.warning == null }) {
@@ -552,7 +559,7 @@ fun LimitCard(pick: (Int?) -> Unit, close: () -> Unit) {
                             if (kmh != null) LimitSign(Limit(kmh, estimated = false), 56.dp)
                             else Surface(
                                 Modifier.size(56.dp), shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                color = MaterialTheme.colorScheme.onMapStrip,
                             ) {
                                 val unsure = stringResource(R.string.limit_unsure)
                                 Box(Modifier.semantics { contentDescription = unsure }, Alignment.Center) {

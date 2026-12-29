@@ -5,8 +5,6 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.withFrameNanos
 import java.time.LocalDateTime
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
@@ -17,12 +15,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
 import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,32 +28,19 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,8 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -81,23 +61,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraMoveReason
-import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
-import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.location.BearingUpdate
@@ -427,56 +402,40 @@ fun MapScreen(
 
         // Search sits left and results right in landscape, so the two never stack on top of each other.
         Column(
+            // No spacing of its own: the notes would take it even while there is nothing to show.
             Modifier.widthIn(max = if (landscape) 400.dp else Dp.Unspecified).statusBarsPadding().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SearchBar(
-                model.query, if (adding) R.string.search_stop else R.string.search_hint, model::openSearch,
+            // The shortcuts would only be in the way of what was searched for.
+            val shortcuts = !listing
+            val words = model.query.ifEmpty {
+                (model.category?.label ?: R.string.category_saved.takeIf { model.showingSaved })?.let { stringResource(it) }.orEmpty()
+            }
+            SearchStrip(
+                true, words, if (adding) R.string.search_stop else R.string.search_hint, model::openSearch,
                 onWords = { model.submit(it, centre()) },
             ) {
-                if (listing) {
-                    IconButton(onClick = { model.clear() }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.clear))
-                    }
-                } else if (adding) {
-                    IconButton(onClick = { leaveAdding() }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.cancel))
-                    }
-                } else {
-                    ProfileMenu(
-                        navigator, model, menu, { menu = it },
-                        onDrive = onDrive, onTrips = { trips = true }, onSettings = { settings = true },
-                    )
-                }
+                if (listing) TopEnd(R.drawable.ic_close, R.string.clear) { model.clear() }
+                else if (adding) TopEnd(R.drawable.ic_close, R.string.cancel) { leaveAdding() }
+                else MainMenu(
+                    navigator, model, menu, { menu = it },
+                    onDrive = onDrive, onTrips = { trips = true }, onSettings = { settings = true },
+                )
             }
-            ConnectionNote()
-            RoadFacts(facts, { facts = emptyList() })
-            // The chips would only be in the way of what was searched for.
-            if (model.query.isEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                val chipColors = FilterChipDefaults.elevatedFilterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                )
-                ElevatedFilterChip(
-                    shape = CircleShape,
-                    selected = model.showingSaved,
-                    onClick = { focus.clearFocus(); model.showSaved(here?.toPoint() ?: centre()) },
-                    label = { Text(stringResource(R.string.category_saved)) },
-                    leadingIcon = { ChipIcon(R.drawable.ic_saved) },
-                    colors = chipColors,
-                )
+            RoadFacts(facts, { facts = emptyList() }, above = 8.dp)
+            // Room for a finger keeps them 8 dp from the rest.
+            if (shortcuts) GlassChips {
+                GlassChip(R.drawable.ic_saved, R.string.category_saved) {
+                    focus.clearFocus()
+                    model.showSaved(here?.toPoint() ?: centre())
+                }
                 Category.entries.filter { !it.truck || navigator.trucks.driving }.forEach { category ->
-                    ElevatedFilterChip(
-                    shape = CircleShape,
-                        selected = model.category == category,
-                        onClick = { focus.clearFocus(); model.nearby(category, centre()) },
-                        label = { Text(stringResource(category.label)) },
-                        leadingIcon = { ChipIcon(category.icon) },
-                        colors = chipColors,
-                    )
+                    GlassChip(category.icon, category.label) { focus.clearFocus(); model.nearby(category, centre()) }
                 }
             }
+            // Under the chips, so that they stay where they are when it comes and goes; their room for a finger is the gap.
+            ConnectionNote(above = if (shortcuts) 0.dp else 8.dp)
             // Under whatever the search has above it, so never over the chips.
-            if (!asDriving) Compass(map, Modifier.align(Alignment.End))
+            if (!asDriving) Compass(map, Modifier.align(Alignment.End).padding(top = 8.dp))
         }
 
         val selected = model.selected
@@ -636,7 +595,8 @@ fun MapScreen(
         BackHandler { model.closeSearch() }
         SearchPage(
             model, near = centre(), from = here?.toPoint(),
-            hint = if (adding) R.string.search_stop else R.string.search_hint,
+            hint = if (adding) R.string.search_stop else R.string.search_hint, truck = navigator.trucks.driving,
+            onNearby = { model.shortcut(it, if (it == null) here?.toPoint() ?: centre() else centre()) },
         ) { place ->
             keyboard?.hide()
             model.closeSearch()
@@ -656,6 +616,3 @@ fun MapScreen(
     if (settings) SettingsScreen(navigator, model) { settings = false }
     if (trips) TripsScreen(navigator.trips, style) { trips = false }
 }
-
-@Composable
-private fun ChipIcon(icon: Int) = Icon(painterResource(icon), null, Modifier.size(FilterChipDefaults.IconSize))

@@ -89,7 +89,7 @@ fun MapBehind(style: String, dark: Boolean, screens: @Composable () -> Unit) {
                 interactions = shared.interactions ?: remember { MapInteractions {} },
                 overlay = shared.overlay,
             )
-            screens()
+            GlassOverMap(screens)
         }
     }
 }
