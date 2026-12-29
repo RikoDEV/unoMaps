@@ -263,6 +263,8 @@
     <string name="say_ahead">%1$s za %2$s</string>
     <string name="say_unconfirmed">%1$s za %2$s, zgłoszenie niepotwierdzone</string>
     <string name="say_other_side">%1$s po drugiej stronie, %2$s</string>
+    <!-- A warning of a speed camera, and the limit there. -->
+    <string name="say_with_limit">%1$s, ograniczenie do %2$d</string>
     <string name="say_metres">%1$d metrów</string>
     <!-- From one kilometre up, in half kilometres. -->
     <string-array name="say_kilometres">

@@ -56,13 +56,12 @@ fun limitFor(signed: Int?, road: Road?, vehicle: Vehicle): Limit? {
     val likely = signed ?: road?.let(::defaultLimit)
     val base = likely ?: if (road != null && perhapsBuiltUp(road)) 50 else return null
     val heavy = vehicle == Vehicle.Trailer || vehicle == Vehicle.Truck
-    val cap = when {
-        !heavy -> base
-        road?.fast == true || base >= 120 -> 80
-        else -> 70
-    }
-    return Limit(minOf(base, cap), estimated = signed == null, doubtful = likely == null)
+    val held = if (heavy) heavyLimit(base, road?.fast == true) else base
+    return Limit(held, estimated = signed == null, doubtful = likely == null)
 }
+
+/** What a trailer or truck is held to where the sign says `signed`. */
+fun heavyLimit(signed: Int, fast: Boolean): Int = minOf(signed, if (fast || signed >= 120) 80 else 70)
 
 /**
  * Lorries over 3.5 t may not overtake on motorways and expressways with two lanes each way (art. 24 ust. 7a). The map

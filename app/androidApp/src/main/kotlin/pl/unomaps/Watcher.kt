@@ -85,6 +85,13 @@ fun spotName(context: Context, spot: Spot): String {
 fun spotNameAndSource(context: Context, spot: Spot): String =
     listOfNotNull(spotName(context, spot), PluginNames.of(spot.id)).joinToString(" · ")
 
+/** The limit a speed camera holds this vehicle to, if known. One for the other direction says nothing of this one's. */
+fun limitToSay(spot: Spot, otherSide: Boolean, heavy: Boolean, fast: Boolean): Int? {
+    if (otherSide || spot.kind !in setOf("camera", "speed_camera")) return null
+    val signed = spot.limit?.toInt() ?: return null
+    return if (heavy) heavyLimit(signed, fast) else signed
+}
+
 @StringRes
 fun brandLabel(brand: CarBrand): Int = when (brand) {
     CarBrand.BMW -> R.string.brand_bmw
@@ -404,6 +411,9 @@ class Watcher(
         if (sound == Sound.Voice) voice.say(app.getString(words), Priority.Warning)
     }
 
+    /** The limit at a camera warned of: what the voice says and the card shows. */
+    fun limitThere(warning: Warning): Int? = limitToSay(warning.spot, warning.otherSide, heavy(), fix?.motorway == true)
+
     private fun announce(warning: Warning) {
         val category = categoryOf(warning.spot.kind)
         val sound = settings.sound(category, warning.spot.kind)
@@ -424,7 +434,11 @@ class Watcher(
             !warning.spot.confirmed -> app.getString(R.string.say_unconfirmed, name, metres)
             else -> app.getString(R.string.say_ahead, name, metres)
         }
-        voice.say(text, priority, quiet = !warning.spot.confirmed)
+        val limit = limitThere(warning)
+        voice.say(
+            if (limit == null) text else app.getString(R.string.say_with_limit, text, limit),
+            priority, quiet = !warning.spot.confirmed,
+        )
     }
 
     /** "700 metres", or from a kilometre up the nearest half: "2 and a half kilometres". */
