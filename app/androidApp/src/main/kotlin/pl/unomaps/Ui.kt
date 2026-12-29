@@ -3,7 +3,9 @@ package pl.unomaps
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.colorResource
 import androidx.compose.material3.MaterialShapes
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,7 +84,7 @@ fun Group(title: Int? = null, fill: Rows.() -> Unit) {
         title?.let {
             Text(
                 stringResource(it),
-                Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp),
+                Modifier.sought(stringResource(it), MaterialTheme.shapes.medium, group = true).padding(start = 16.dp, top = 12.dp, bottom = 6.dp),
                 style = MaterialTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -133,7 +136,7 @@ fun RowIcon(icon: Int) {
 @Composable
 fun InfoRow(shapes: ListItemShapes, label: String, supporting: String, icon: Int) {
     SegmentedListItem(
-        shapes = shapes, colors = rowColours(), leadingContent = { RowIcon(icon) },
+        shapes = shapes, colors = rowColours(), modifier = Modifier.sought(label, shapes.shape), leadingContent = { RowIcon(icon) },
         supportingContent = { Text(supporting) }, verticalAlignment = Alignment.CenterVertically,
     ) { Text(label) }
 }
@@ -146,7 +149,7 @@ fun ActionRow(
     supporting: String? = null, leading: (@Composable () -> Unit)? = null,
 ) {
     SegmentedListItem(
-        onClick = onClick, shapes = shapes, colors = rowColours(), leadingContent = leading,
+        onClick = onClick, shapes = shapes, colors = rowColours(), modifier = Modifier.sought(label, shapes.shape), leadingContent = leading,
         supportingContent = supporting?.let { { Text(it) } },
         verticalAlignment = Alignment.CenterVertically,
     ) { Text(label) }
@@ -160,7 +163,7 @@ fun TextSwitchRow(
 ) {
     SegmentedListItem(
         onClick = { onChange(!on) }, shapes = shapes, colors = rowColours(),
-        modifier = Modifier.semantics { role = Role.Switch },
+        modifier = Modifier.sought(label, shapes.shape).semantics { role = Role.Switch },
         leadingContent = { RowIcon(icon) },
         supportingContent = { Text(supporting) },
         verticalAlignment = Alignment.CenterVertically,
@@ -175,7 +178,7 @@ fun SwitchRow(
 ) {
     SegmentedListItem(
         onClick = { onChange(!on) }, shapes = shapes, colors = rowColours(),
-        modifier = Modifier.semantics { role = Role.Switch },
+        modifier = Modifier.sought(stringResource(label), shapes.shape).semantics { role = Role.Switch },
         leadingContent = { RowIcon(icon) },
         supportingContent = supporting?.let { { Text(stringResource(it)) } },
         verticalAlignment = Alignment.CenterVertically,
@@ -189,7 +192,7 @@ fun SwitchRow(
 @Composable
 fun ChoiceRow(shapes: ListItemShapes, label: String, supporting: String, chosen: Boolean, icon: Int, onClick: () -> Unit) {
     SegmentedListItem(
-        selected = chosen, onClick = onClick, shapes = shapes, colors = rowColours(),
+        selected = chosen, onClick = onClick, shapes = shapes, colors = rowColours(), modifier = Modifier.sought(label, shapes.shape),
         leadingContent = { RowIcon(icon) },
         supportingContent = { Text(supporting) },
         verticalAlignment = Alignment.CenterVertically,
@@ -205,7 +208,7 @@ fun ChoiceRow(
     shapes: ListItemShapes, label: Int, chosen: Boolean, icon: Int, supporting: Int? = null, onClick: () -> Unit,
 ) {
     SegmentedListItem(
-        selected = chosen, onClick = onClick, shapes = shapes, colors = rowColours(),
+        selected = chosen, onClick = onClick, shapes = shapes, colors = rowColours(), modifier = Modifier.sought(stringResource(label), shapes.shape),
         leadingContent = { RowIcon(icon) },
         supportingContent = supporting?.let { { Text(stringResource(it)) } },
         verticalAlignment = Alignment.CenterVertically,
@@ -222,7 +225,7 @@ fun <T> ButtonsRow(
     shapes: ListItemShapes, label: String, options: List<T>, chosen: T, name: @Composable (T) -> String,
     leading: (@Composable () -> Unit)? = null, onChoose: (T) -> Unit,
 ) {
-    SegmentedListItem(shapes = shapes, colors = rowColours()) {
+    SegmentedListItem(shapes = shapes, colors = rowColours(), modifier = Modifier.sought(label, shapes.shape)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 leading?.invoke()
@@ -351,7 +354,7 @@ fun MarkerRow(shapes: ListItemShapes, chosen: MarkerStyle, onChoose: (MarkerStyl
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SliderRow(shapes: ListItemShapes, label: String, value: Int, range: IntRange, icon: Int, onChange: (Int) -> Unit) {
-    SegmentedListItem(shapes = shapes, colors = rowColours()) {
+    SegmentedListItem(shapes = shapes, colors = rowColours(), modifier = Modifier.sought(label, shapes.shape)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 RowIcon(icon)
@@ -368,14 +371,22 @@ fun SliderRow(shapes: ListItemShapes, label: String, value: Int, range: IntRange
 /** A full page over the map: the way back with the title beside it, and a column that scrolls under it. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PageScaffold(title: String, onBack: () -> Unit, key: Any? = null, content: @Composable ColumnScope.() -> Unit) {
+fun PageScaffold(
+    title: String, onBack: () -> Unit, key: Any? = null,
+    /** At the far end of the title's line. */
+    actions: @Composable RowScope.() -> Unit = {},
+    /** In place of the title. */
+    heading: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { if (heading != null) heading() else Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                actions = actions,
                 navigationIcon = {
                     FilledTonalIconButton(
                         onClick = onBack, shapes = IconButtonDefaults.shapes(),
@@ -389,7 +400,7 @@ fun PageScaffold(title: String, onBack: () -> Unit, key: Any? = null, content: @
         // Another list starts at its top.
         val position = remember(key) { ScrollState(0) }
         Column(
-            Modifier.fillMaxSize().padding(inside).verticalScroll(position).navigationBarsPadding()
+            Modifier.fillMaxSize().padding(inside).consumeWindowInsets(inside).imePadding().verticalScroll(position).navigationBarsPadding()
                 .padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

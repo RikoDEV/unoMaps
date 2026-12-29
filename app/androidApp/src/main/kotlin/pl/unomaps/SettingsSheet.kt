@@ -401,7 +401,7 @@ fun ServersPage(community: Community, onFind: () -> Unit) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Field(shapes: ListItemShapes, label: Int, value: String, icon: Int, onChange: (String) -> Unit) {
-    SegmentedListItem(shapes = shapes, colors = rowColours()) {
+    SegmentedListItem(shapes = shapes, colors = rowColours(), modifier = Modifier.sought(stringResource(label), shapes.shape)) {
         OutlinedTextField(
             value, onChange, Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,

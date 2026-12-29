@@ -1,48 +1,37 @@
 package pl.unomaps
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -104,7 +93,7 @@ private fun Entry(
 }
 
 /** The kinds of setting, each with a page of its own. */
-private enum class Page(val title: Int, val summary: Int, val icon: Int, val colour: Color) {
+internal enum class Page(val title: Int, val summary: Int, val icon: Int, val colour: Color) {
     General(R.string.settings_general, R.string.summary_general, R.drawable.ic_navigation, Color(0xFF1565C0)),
     Speed(R.string.settings_speed, R.string.summary_speed, R.drawable.ic_speed, Color(0xFFC62828)),
     Truck(R.string.truck_title, R.string.summary_truck, R.drawable.ic_s_truck, Color(0xFF5D4037)),
@@ -119,11 +108,21 @@ private enum class Page(val title: Int, val summary: Int, val icon: Int, val col
     FindServers(R.string.servers_find, R.string.servers_find_note, R.drawable.ic_search, Color(0xFF455A64)),
     /** Reached from About, not from the list. */
     Privacy(R.string.privacy_title, R.string.privacy_note, R.drawable.ic_s_lock, Color(0xFF2E7D32)),
-    Licences(R.string.licences, R.string.licences_note, R.drawable.ic_info, Color(0xFF2E7D32)),
+    Licences(R.string.licences, R.string.licences_note, R.drawable.ic_info, Color(0xFF2E7D32));
+
+    /** The page this one is reached from, where that is not the list. */
+    val parent: Page? get() = when (this) {
+        FindServers -> Servers
+        Privacy, Licences -> About
+        else -> null
+    }
 }
 
+/** How far in from the list, to tell going back from going on. */
+private fun depth(page: Page?): Int = if (page == null) 0 else 1 + depth(page.parent)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun shapeOf(page: Page): RoundedPolygon = when (page) {
+internal fun shapeOf(page: Page): RoundedPolygon = when (page) {
     Page.General -> MaterialShapes.Cookie9Sided
     Page.Speed -> MaterialShapes.SoftBurst
     Page.Alerts -> MaterialShapes.Pentagon
@@ -142,12 +141,30 @@ private fun shapeOf(page: Page): RoundedPolygon = when (page) {
 fun SettingsScreen(navigator: Navigator, model: MapViewModel, onClose: () -> Unit) {
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var licence by rememberSaveable { mutableStateOf<String?>(null) }
+    var typed by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    /** The page a search led to: the way back from it is to what was found. */
+    var found by rememberSaveable { mutableStateOf<Page?>(null) }
+    var sought by remember { mutableStateOf<Sought?>(null) }
+    val open: (Page) -> Unit = {
+        sought = null
+        page = it
+    }
     val back: () -> Unit = {
         when {
             licence != null -> licence = null
-            page == Page.Licences || page == Page.Privacy -> page = Page.About
-            page == Page.FindServers -> page = Page.Servers
-            page != null -> page = null
+            page != null && page == found -> {
+                found = null
+                page = null
+            }
+            page == null && searching -> {
+                typed = ""
+                searching = false
+            }
+            page != null -> page?.parent.let {
+                sought = null
+                page = it
+            }
             else -> onClose()
         }
     }
@@ -160,35 +177,54 @@ fun SettingsScreen(navigator: Navigator, model: MapViewModel, onClose: () -> Uni
     BackHandler(onBack = back)
     AnimatedContent(
         page,
+        // The map behind would show through two pages that are both half faded.
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
         transitionSpec = {
-            val forward = if (targetState != null) 1 else -1
-            (slideInHorizontally { it / 4 * forward } + fadeIn()) togetherWith
-                (slideOutHorizontally { -it / 4 * forward } + fadeOut())
+            val forward = if (depth(targetState) > depth(initialState)) 1 else -1
+            // One goes before the other comes, so that their words are never read through each other.
+            (slideInHorizontally { it / 4 * forward } + fadeIn(tween(210, delayMillis = 90))) togetherWith
+                (slideOutHorizontally { -it / 4 * forward } + fadeOut(tween(90)))
         },
         label = "settings",
     ) { shown ->
         // A new list starts at its top.
-        PageScaffold(licence ?: stringResource(shown?.title ?: R.string.settings), back, key = licence) {
-            when (shown) {
-                null -> {
-                    Categories(R.string.settings_driving, listOf(Page.General, Page.Speed, Page.Truck, Page.Alerts, Page.Sound)) {
-                        page = it
+        CompositionLocalProvider(LocalSought provides sought.takeIf { shown == found }) {
+            PageScaffold(
+                licence ?: stringResource(shown?.title ?: R.string.settings), back, key = licence,
+                actions = { if (shown == null) SettingsSearchButton(searching, typed, { searching = true }) { typed = "" } },
+                heading = if (shown == null && searching) {
+                    { SettingsSearchField(typed) { typed = it } }
+                } else null,
+            ) {
+                when (shown) {
+                    null -> {
+                        val focus = LocalFocusManager.current
+                            if (typed.isBlank()) {
+                            Categories(R.string.settings_driving, listOf(Page.General, Page.Speed, Page.Truck, Page.Alerts, Page.Sound), open)
+                            Categories(R.string.settings_app, listOf(Page.Map, Page.Offline, Page.Servers, Page.Plugins, Page.About), open)
+                        } else {
+                            FoundSettings(typed, navigator.trucks.all.isNotEmpty(), navigator.look.numbered) { to, what ->
+                                focus.clearFocus()
+                                found = to
+                                sought = what
+                                page = to
+                            }
+                        }
                     }
-                    Categories(R.string.settings_app, listOf(Page.Map, Page.Offline, Page.Servers, Page.Plugins, Page.About)) { page = it }
+                    Page.General -> GeneralPage(navigator)
+                    Page.Speed -> SpeedPage(navigator)
+                    Page.Truck -> TruckPage(navigator)
+                    Page.Alerts -> AlertsPage(navigator)
+                    Page.Sound -> SoundPage(navigator)
+                    Page.Map -> MapPage(navigator, model)
+                    Page.Offline -> OfflinePage((context.applicationContext as App).offline) { picking = true }
+                    Page.Servers -> ServersPage(navigator.watcher.community) { open(Page.FindServers) }
+                    Page.FindServers -> FindServersPage(navigator.watcher.community)
+                    Page.Plugins -> PluginsPage(navigator.watcher.plugins)
+                    Page.About -> AboutPage(onPrivacy = { open(Page.Privacy) }) { open(Page.Licences) }
+                    Page.Privacy -> PrivacyPage(navigator.watcher.community)
+                    Page.Licences -> LicencesPage(licence) { licence = it }
                 }
-                Page.General -> GeneralPage(navigator)
-                Page.Speed -> SpeedPage(navigator)
-                Page.Truck -> TruckPage(navigator)
-                Page.Alerts -> AlertsPage(navigator)
-                Page.Sound -> SoundPage(navigator)
-                Page.Map -> MapPage(navigator, model)
-                Page.Offline -> OfflinePage((context.applicationContext as App).offline) { picking = true }
-                Page.Servers -> ServersPage(navigator.watcher.community) { page = Page.FindServers }
-                Page.FindServers -> FindServersPage(navigator.watcher.community)
-                Page.Plugins -> PluginsPage(navigator.watcher.plugins)
-                Page.About -> AboutPage(onPrivacy = { page = Page.Privacy }) { page = Page.Licences }
-                Page.Privacy -> PrivacyPage(navigator.watcher.community)
-                Page.Licences -> LicencesPage(licence) { licence = it }
             }
         }
     }

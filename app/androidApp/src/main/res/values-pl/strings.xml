@@ -719,6 +719,12 @@
     <string name="plugin_settings">Ustawienia wtyczki</string>
     <string name="privacy_plugins">Wtyczki</string>
     <string name="privacy_plugins_text">Włączona wtyczka dowiaduje się, jakie obszary mapy są wokół Ciebie i wzdłuż Twoich tras. Dokładne położenie i zgłoszenia otrzymuje tylko za Twoją zgodą i przetwarza je na własnych zasadach.</string>
+    <!-- words_*: never shown, only what a search of the settings also answers to -->
+    <string name="settings_search">Szukaj w ustawieniach</string>
+    <string name="settings_not_found">Nie ma ustawienia pasującego do „%1$s”</string>
+    <string name="words_theme">kolor ciemny jasny tryb nocny wygląd</string>
+    <string name="words_sound">wycisz cisza głos lektor mowa</string>
+    <string name="words_offline">bez internetu zasięgu</string>
     <string name="map_and_sound">Mapa i dźwięk</string>
     <string name="zoom_in">Przybliż</string>
     <string name="zoom_out">Oddal</string>

@@ -32,6 +32,10 @@ Mapped limits are incomplete: **obey the signs.**
 made on the phone, so start and destination are not sent, except to find a way round a jam. Without a connection there
 is no traffic or live reports, search is simpler, and only the downloaded area is found.
 
+## Finding a setting
+Tap the magnifying glass at the top of **Settings** and type any part of its name; tapping a result opens the page and lights the setting up.
+
+
 ## Plugins
 
 A plugin is a separate app that brings warnings from another service. Install it, then turn it on under

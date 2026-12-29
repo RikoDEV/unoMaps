@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -81,7 +82,7 @@ fun OfflinePage(areas: OfflineAreas, onPick: () -> Unit) {
         Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(vertical = 8.dp),
         Arrangement.spacedBy(8.dp),
     ) {
-        Button(onClick = onPick, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Button(onClick = onPick, shapes = ButtonDefaults.shapes(), modifier = Modifier.sought(stringResource(R.string.offline_add), CircleShape).fillMaxWidth().heightIn(min = 56.dp)) {
             Icon(painterResource(R.drawable.ic_s_download), null, Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.offline_add))

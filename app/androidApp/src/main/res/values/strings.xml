@@ -706,6 +706,12 @@
     <string name="plugin_settings">Plugin settings</string>
     <string name="privacy_plugins">Plugins</string>
     <string name="privacy_plugins_text">A plugin you turn on is told which map areas are around you and along your routes. It gets your exact position and your reports only if you allow it, and handles them under its own terms.</string>
+    <!-- words_*: never shown, only what a search of the settings also answers to -->
+    <string name="settings_search">Search settings</string>
+    <string name="settings_not_found">No setting matches “%1$s”</string>
+    <string name="words_theme">colour color dark light night mode</string>
+    <string name="words_sound">mute silent voice volume</string>
+    <string name="words_offline">no internet connection</string>
     <string name="map_and_sound">Map and sound</string>
     <string name="zoom_in">Zoom in</string>
     <string name="zoom_out">Zoom out</string>

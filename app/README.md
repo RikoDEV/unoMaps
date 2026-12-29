@@ -188,6 +188,10 @@ Limits:
 - Where the road splits just before a reported thing, only a chime until it is clear which way the car takes
 - No Play Integrity check
 
+## Search in settings
+`SettingsSearch.kt` lists every setting that can be found, with other words it answers to. A new row has to be listed
+there, or `SettingsSearchTest` fails.
+
 ## Offline areas
 Settings → Offline maps downloads the map of an area with its routing data, places, speed cameras, section control and
 truck limits. The map's address is dated, so the app keeps to the one its areas came

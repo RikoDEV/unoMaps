@@ -35,7 +35,7 @@ private fun NumberRow(
 ) {
     var text by remember(key) { mutableStateOf(figure(value)) }
     val read = text.replace(',', '.').toDoubleOrNull()
-    SegmentedListItem(shapes = shapes, colors = rowColours()) {
+    SegmentedListItem(shapes = shapes, colors = rowColours(), modifier = Modifier.sought(stringResource(label), shapes.shape)) {
         OutlinedTextField(
             text,
             {
