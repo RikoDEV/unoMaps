@@ -18,6 +18,8 @@ import org.maplibre.spatialk.geojson.Geometry
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONArray
 import org.json.JSONObject
+import org.maplibre.compose.expressions.dsl.and
+import org.maplibre.compose.expressions.dsl.or
 import org.maplibre.compose.expressions.dsl.asNumber
 import org.maplibre.compose.expressions.dsl.case
 import org.maplibre.compose.expressions.dsl.coalesce
@@ -120,17 +122,29 @@ private val COARSE = mapOf(
     PlaceLook.Parking to listOf("parking"),
     PlaceLook.Food to listOf("restaurant", "fast_food", "bar", "beer"),
     PlaceLook.Cafe to listOf("cafe", "bakery", "ice_cream"),
-    PlaceLook.Shop to listOf("shop", "grocery", "clothing_store", "alcohol_shop", "butcher"),
+    PlaceLook.Shop to listOf("shop", "grocery", "clothing_store", "alcohol_shop", "butcher", "hairdresser", "bicycle"),
     PlaceLook.Money to listOf("bank"),
     PlaceLook.Pharmacy to listOf("pharmacy"),
     PlaceLook.Health to listOf("hospital", "doctors", "dentist", "veterinary"),
     PlaceLook.Workshop to listOf("car"),
     PlaceLook.Stay to listOf("lodging", "campsite"),
     PlaceLook.Sight to listOf("attraction", "museum", "monument", "art_gallery", "castle", "theatre", "cinema", "zoo"),
-    PlaceLook.Park to listOf("park", "garden"),
+    PlaceLook.Park to listOf("park", "garden", "playground", "pitch"),
     PlaceLook.School to listOf("school", "college"),
-    PlaceLook.Transit to listOf("railway", "bus"),
+    PlaceLook.Transit to listOf("railway", "bus", "ferry_terminal", "entrance"),
 )
+
+/**
+ * What stands in the tiles among the places without being one to go to: gates above all, one to every other house, then
+ * bins, boards and the like. By `subclass`.
+ */
+internal val FURNITURE = listOf(
+    "gate", "lift_gate", "swing_gate", "bollard", "cycle_barrier", "stile", "waste_basket", "recycling", "bicycle_parking",
+    "shelter", "drinking_water", "post_box", "brownfield", "board", "map", "route_marker", "guidepost",
+)
+
+/** Kinds that are worth a mark even without a name: the mark says all there is to know. Of the rest it says nothing. */
+internal val TELLING = (FINER.values + (COARSE - PlaceLook.Park).values).flatten()
 
 /**
  * The shops, stations and sights of the map itself, each with the mark of its kind, where the style would only write
@@ -163,7 +177,15 @@ fun BasePlaces(style: String, dark: Boolean, onPick: ((Place) -> Unit)? = null) 
             source = source,
             sourceLayer = "poi",
             minZoom = 15f,
-            filter = feature["rank"].asNumber() lte const(20),
+            filter = (feature["rank"].asNumber() lte const(20)) and switch(
+                coalesce(feature["subclass"], const("")).asString(),
+                case(FURNITURE, const(false)),
+                fallback = switch(
+                    feature["class"].asString(),
+                    case(TELLING, const(true)),
+                    fallback = feature.has("name") or feature.has("name:pl"),
+                ),
+            ),
             iconImage = switch(
                 feature["subclass"].asString(),
                 *FINER.map { (look, names) -> case(names, pins.getValue(look)) }.toTypedArray(),
