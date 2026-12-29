@@ -255,6 +255,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
 
     val pose = remember { mutableStateOf<Pose?>(null) }
     var facts by remember { mutableStateOf(emptyList<RoadFact>()) }
+    WarningCloses(navigator.watcher) { facts = emptyList() }
     val map = onSharedMap("route") {
         RouteContent(
             navigator, offered, current, choosing, destination, traffic, small = inPictureInPicture, dark,

@@ -260,6 +260,7 @@ private fun CarMapContent(navigator: Navigator, view: CarView, bare: Boolean) {
 
     var cards by remember { mutableStateOf(ScreenRect.Zero) }
     var facts by remember { mutableStateOf(emptyList<RoadFact>()) }
+    WarningCloses(navigator.watcher) { facts = emptyList() }
     val scope = rememberCoroutineScope()
     val look: (Spot) -> Unit = {
         view.following = false

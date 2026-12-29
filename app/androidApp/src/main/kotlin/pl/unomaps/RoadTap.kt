@@ -84,6 +84,13 @@ fun MapState.tapped(event: ClickEvent): Pair<Point, Double>? {
     return at to maxOf(beside(1f, 0f), beside(0f, 1f), 10.0)
 }
 
+/** A new warning closes what was tapped before it: it may tell of the same thing, and matters more. */
+@Composable
+fun WarningCloses(watcher: Watcher, close: () -> Unit) {
+    val warned = watcher.warning?.spot?.id
+    LaunchedEffect(warned) { if (warned != null) close() }
+}
+
 /** What was tapped, in words. It goes away by itself, or at a tap. */
 @Composable
 fun RoadFacts(facts: List<RoadFact>, onClose: () -> Unit, modifier: Modifier = Modifier, above: Dp = 0.dp) {

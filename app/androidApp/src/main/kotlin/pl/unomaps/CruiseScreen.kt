@@ -71,6 +71,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
     var cards by remember { mutableStateOf(Rect.Zero) }
     var strip by remember { mutableStateOf(Rect.Zero) }
     var facts by remember { mutableStateOf(emptyList<RoadFact>()) }
+    WarningCloses(navigator.watcher) { facts = emptyList() }
     val map = onSharedMap("drive") {
         if (!following) CarLayer({ pose.value }, inPictureInPicture)
         TrafficLayers(traffic)
