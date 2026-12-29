@@ -54,7 +54,7 @@ class CruiseTest {
             {"speed_limit":100,"road_class":"trunk","density":2,"use":"road","names":["S7"]}],
             "matched_points":[{"edge_index":0,"type":"matched"},
                               {"edge_index":1,"type":"matched","distance_from_trace_point":4.0}]}"""
-        assertEquals(Matched(100, Road("trunk", 2, "road"), "S7"), parseMatch(answer))
+        assertEquals(Matched(100, Road("trunk", 2, "road"), "S7", sign = RoadSign("S7", Plate.White)), parseMatch(answer))
     }
 
     @Test

@@ -511,6 +511,9 @@ class Navigator(private val app: Application) {
         private set
     var roadName by mutableStateOf<String?>(null)
         private set
+    /** The number of that road, as on its signs, where it goes by one. */
+    var roadSign by mutableStateOf<RoadSign?>(null)
+        private set
     private var trail = emptyList<Point>()
     private var matched: Matched? = null
     private var matchedAt: Point? = null
@@ -990,6 +993,7 @@ class Navigator(private val app: Application) {
         val snapped = Point(trip.snappedUserLocation.coordinates.lat, trip.snappedUserLocation.coordinates.lng)
         val road = roadAt(roads, snapped)
         roadName = nameAt(roads, snapped, trip.remainingSteps.firstOrNull()?.roadName)
+        roadSign = stretchAt(roads, snapped)?.sign
         // A simulated drive says nothing about the road.
         if (!simulating) {
             val raw = Point(at.coordinates.lat, at.coordinates.lng)
@@ -1185,6 +1189,7 @@ class Navigator(private val app: Application) {
         vague = false
         here = null
         roadName = null
+        roadSign = null
         speed = null
         limit = null
         overtakingBanned = false
@@ -1223,6 +1228,7 @@ class Navigator(private val app: Application) {
         match(point, bearing)
         val current = under(point)
         roadName = current?.name
+        roadSign = current?.sign
         watcher.onFix(
             Fix(
                 point, here!!.bearing, speed, current?.name, current?.road?.fast == true,
@@ -1276,6 +1282,7 @@ class Navigator(private val app: Application) {
                 // Shown now, not with the next fix.
                 val current = lastFix?.let { under(Point(it.latitude, it.longitude)) }
                 roadName = current?.name
+                roadSign = current?.sign
                 judge(current?.signed, current?.road)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -1405,6 +1412,7 @@ class Navigator(private val app: Application) {
         colour = SpeedColour.Normal
         turn = null
         roadName = null
+        roadSign = null
         roadsJob?.cancel()
         roads = emptyList()
         roadsFor = null

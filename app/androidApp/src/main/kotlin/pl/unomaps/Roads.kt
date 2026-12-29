@@ -6,6 +6,8 @@ import org.json.JSONObject
 /** A piece of the route and what kind of road it is. */
 data class Stretch(
     val points: List<Point>, val road: Road, val signal: Boolean = false, val way: Long? = null, val name: String? = null,
+    /** Its numbers, as on its signs. */
+    val sign: RoadSign? = null,
 )
 
 /** The routing server's compact line format, with six decimal places. */
@@ -64,7 +66,7 @@ fun roadRequest(piece: List<Point>): String = JSONObject()
                 listOf(
                     "shape", "edge.way_id", "edge.road_class", "edge.density", "edge.use", "edge.lane_count", "edge.begin_shape_index",
                     "edge.end_shape_index", "edge.traffic_signal", "edge.names",
-                ),
+                ) + SIGN_ATTRIBUTES,
             ),
         ),
     )
@@ -98,6 +100,7 @@ fun parseRoads(response: String): List<Stretch> {
             edge.optBoolean("traffic_signal"),
             edge.optLong("way_id").takeIf { it > 0 },
             edge.optJSONArray("names")?.optString(0)?.takeIf { it.isNotBlank() },
+            sign = signOf(json, edge),
         )
     }
 }

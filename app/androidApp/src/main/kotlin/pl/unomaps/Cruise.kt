@@ -6,7 +6,11 @@ import org.json.JSONObject
 // Driving without a route: which road the car is on, worked out from where it has just been.
 
 /** The road under the car: its signed limit if it has one, what kind it is, and its name. */
-data class Matched(val signed: Int?, val road: Road, val name: String?, val line: List<Point> = emptyList(), val way: Long? = null)
+data class Matched(
+    val signed: Int?, val road: Road, val name: String?, val line: List<Point> = emptyList(), val way: Long? = null,
+    /** Its numbers, as on its signs. */
+    val sign: RoadSign? = null,
+)
 
 /** Further than this from every road, the car is in a car park or on something the map lacks. */
 private const val OFF_ROAD = 30.0
@@ -66,7 +70,7 @@ fun matchRequest(trail: List<Point>): String = JSONObject()
                 listOf(
                     "shape", "edge.way_id", "edge.speed_limit", "edge.road_class", "edge.density", "edge.use", "edge.lane_count", "edge.names",
                     "matched.edge_index", "matched.type", "matched.distance_from_trace_point",
-                ),
+                ) + SIGN_ATTRIBUTES,
             ),
         ),
     )
@@ -86,5 +90,6 @@ fun parseMatch(response: String): Matched? {
         edge.optJSONArray("names")?.optString(0)?.takeIf { it.isNotBlank() },
         json.optString("shape").takeIf { it.isNotEmpty() }?.let(::decodePolyline).orEmpty(),
         edge.optLong("way_id").takeIf { it > 0 },
+        sign = signOf(json, edge),
     )
 }
