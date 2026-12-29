@@ -78,7 +78,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
         TrafficLayers(traffic)
         ReportLayers(navigator.watcher.area)
     }
-    val shown = rememberGlide(map, here?.lat, here?.lon, here?.bearing, following, inPictureInPicture, mapHeight, landscape, shown = pose)
+    val shown = rememberGlide(map, here?.lat, here?.lon, here?.bearing, following, inPictureInPicture, mapHeight, landscape, shown = pose, held = mapHeld())
     DisposableEffect(navigator.keepScreenOn) {
         view.keepScreenOn = navigator.keepScreenOn
         onDispose { view.keepScreenOn = false }
@@ -118,7 +118,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
             },
             onDrag = { following = false },
         )
-        if (following) CarMarker(map, { shown.value }, inPictureInPicture)
+        if (outlasting(following)) CarMarker(map, { shown.value }, inPictureInPicture)
 
         // Only where a route has just ended while in the small window.
         if (inPictureInPicture) {

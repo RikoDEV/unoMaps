@@ -4,6 +4,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.derivedStateOf
 import android.os.SystemClock
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -42,6 +45,7 @@ import org.maplibre.compose.map.MapState
 import org.maplibre.compose.util.DpPadding
 import org.maplibre.spatialk.geojson.Position
 import uniffi.unomaps_core.Spot
+import kotlinx.coroutines.delay
 
 /** Where the car is drawn. */
 data class Pose(val lat: Double, val lon: Double, val bearing: Double) {
@@ -112,6 +116,8 @@ fun rememberGlide(
     insets: DpPadding = DpPadding.Zero,
     /** Where the pose is kept, given by a screen whose map content draws the car too. */
     shown: MutableState<Pose?> = remember { mutableStateOf(null) },
+    /** Whether a finger is moving the map: following then waits, or it would take the map out of the hand. */
+    held: () -> Boolean = { false },
     along: () -> List<Point> = { emptyList() },
 ): State<Pose?> {
     val density = LocalDensity.current
@@ -119,7 +125,15 @@ fun rememberGlide(
     var fix by remember { mutableStateOf<Point?>(null) }
     // Metres between the last two fixes: what the next one is expected to add.
     var step by remember { mutableStateOf(0.0) }
-    LaunchedEffect(lat, lon, bearing, follow, small, mapHeight, zoom, insets) {
+    val usual = if (small) 15.0 else 17.3
+    // Eased on its own: a tap on the zoom must not restart the car's way to its next position.
+    val zoomed = remember { Animatable(zoom.toFloat()) }
+    LaunchedEffect(zoom, follow) {
+        if (follow) zoomed.animateTo(zoom.toFloat(), spring(stiffness = Spring.StiffnessMediumLow)) {
+            if (!held()) map.setCameraPosition(map.cameraPosition.copy(zoom = usual + value))
+        } else zoomed.snapTo(zoom.toFloat())
+    }
+    LaunchedEffect(lat, lon, bearing, follow, small, mapHeight, insets) {
         if (lat == null || lon == null) {
             shown.value = null
             return@LaunchedEffect
@@ -146,11 +160,11 @@ fun rememberGlide(
         animate(0f, 1f, animationSpec = tween(duration, easing = LinearEasing)) { t, _ ->
             val pose = from.towards(target, t)
             shown.value = pose
-            if (follow) {
+            if (follow && !held()) {
                 map.setCameraPosition(
                     CameraPosition(
                         center = Position(longitude = pose.lon, latitude = pose.lat),
-                        zoom = (if (small) 15.0 else 17.3) + zoom,
+                        zoom = usual + zoomed.value,
                         bearing = pose.bearing,
                         pitch = if (small) 0.0 else 55.0,
                         padding = DpPadding(
@@ -164,18 +178,42 @@ fun rememberGlide(
     return shown
 }
 
-/** A drag or pinch hands the map to the user. */
-fun Modifier.onMapDrag(dragged: () -> Unit): Modifier = pointerInput(Unit) {
+/**
+ * A drag or pinch hands the map to the user. `hold` says so at once, before the map itself takes the movement for a
+ * drag: a camera set after that would end the drag, and the map would have to be grabbed again.
+ */
+fun Modifier.onMapDrag(hold: (Boolean) -> Unit, dragged: () -> Unit): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        do {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.changes.any { (it.position - down.position).getDistance() > viewConfiguration.touchSlop * 2 }) {
-                dragged()
-            }
-        } while (event.changes.any { it.pressed })
+        try {
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val moved = event.changes.maxOf { (it.position - down.position).getDistance() }
+                if (moved > viewConfiguration.touchSlop / 2 || event.changes.count { it.pressed } > 1) hold(true)
+                if (moved > viewConfiguration.touchSlop * 2) dragged()
+            } while (event.changes.any { it.pressed })
+        } finally {
+            hold(false)
+        }
     }
 }
+
+/**
+ * Whether the car laid over the map is still to be drawn: a little longer than the map is followed, until the one in
+ * the map itself has appeared. Without that there would be none at all for a moment.
+ */
+@Composable
+fun outlasting(follow: Boolean): Boolean {
+    var still by remember { mutableStateOf(follow) }
+    LaunchedEffect(follow) {
+        if (!follow) delay(OUTLAST_MS)
+        still = follow
+    }
+    return follow || still
+}
+
+/** The map needs this long to take in a new layer and to fade its picture in. */
+private const val OUTLAST_MS = 500L
 
 /**
  * The car as part of the map, for while the map is in the user's hands: it then moves with the map in the same frame,

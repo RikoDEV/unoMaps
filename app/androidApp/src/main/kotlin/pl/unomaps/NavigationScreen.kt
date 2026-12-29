@@ -289,7 +289,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
     val follow = navigator.driving && following && others == null
     val shown = rememberGlide(
         map, me?.coordinates?.lat, me?.coordinates?.lng, me?.courseOverGround?.degrees?.toDouble(),
-        follow, inPictureInPicture, mapHeight, landscape, shown = pose,
+        follow, inPictureInPicture, mapHeight, landscape, shown = pose, held = mapHeld(),
     ) { if (navigator.driving) current.map { Point(it.lat, it.lng) } else emptyList() }
     DisposableEffect(navigator.driving, navigator.keepScreenOn) {
         view.keepScreenOn = navigator.driving && navigator.keepScreenOn
@@ -381,7 +381,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
             onDrag = { following = false },
         )
         // Drawn over the map, at the screen position the camera gives it.
-        if (others == null && follow) CarMarker(map, { shown.value }, inPictureInPicture)
+        if (outlasting(follow) && others == null && navigator.driving) CarMarker(map, { shown.value }, inPictureInPicture)
 
         if (inPictureInPicture) {
             SmallGuidance(navigator, trip, lanes)

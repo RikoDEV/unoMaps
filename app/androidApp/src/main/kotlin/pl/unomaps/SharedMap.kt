@@ -42,6 +42,8 @@ class SharedMap {
     internal var places by mutableStateOf(true)
     internal var pick by mutableStateOf<((Place) -> Unit)?>(null)
     internal var dragged: () -> Unit = {}
+    /** A finger is moving the map. No state: it is asked every frame, and nothing is drawn by it. */
+    internal var held = false
 }
 
 private val LocalSharedMap = staticCompositionLocalOf<SharedMap> { error("no map behind this screen") }
@@ -79,7 +81,7 @@ fun MapBehind(style: String, dark: Boolean, screens: @Composable () -> Unit) {
     }
     CompositionLocalProvider(LocalSharedMap provides shared) {
         Box(Modifier.fillMaxSize()) {
-            val drag = Modifier.fillMaxSize().onMapDrag { shared.dragged() }
+            val drag = Modifier.fillMaxSize().onMapDrag({ shared.held = it }) { shared.dragged() }
             MaplibreMap(
                 modifier = drag,
                 state = state,
@@ -101,6 +103,13 @@ fun onSharedMap(screen: String, content: @Composable () -> Unit): MapState {
         shared.content = content
     }
     return shared.state
+}
+
+/** Whether a finger is moving the map right now. */
+@Composable
+fun mapHeld(): () -> Boolean {
+    val shared = LocalSharedMap.current
+    return { shared.held }
 }
 
 /** How the map behaves under the screen that is shown: what covers it, what a touch does, what is written on it. */

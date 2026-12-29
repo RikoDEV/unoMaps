@@ -259,6 +259,7 @@ fun MapScreen(
     }
     val shown = rememberGlide(
         map, at?.latitude, at?.longitude, course, follow, small = false, mapHeight, landscape, shown = pose,
+        held = mapHeld(),
     )
     LocationTrackingEffect(location, enabled = follow && !asDriving) {
         // The first fix also zooms in from the whole-city view; after that the user's zoom stands.
@@ -422,7 +423,7 @@ fun MapScreen(
             onDrag = { follow = false },
         )
 
-        if (asDriving && follow) CarMarker(map, { shown.value }, false)
+        if (outlasting(follow) && asDriving) CarMarker(map, { shown.value }, false)
 
         // Search sits left and results right in landscape, so the two never stack on top of each other.
         Column(

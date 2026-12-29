@@ -296,7 +296,7 @@ private fun CarMapContent(navigator: Navigator, view: CarView, bare: Boolean) {
                 }
             },
         )
-        if (!choosing && view.following) CarMarker(map, { shown.value }, false)
+        if (outlasting(view.following) && !choosing) CarMarker(map, { shown.value }, false)
         if (!bare && !choosing && view.following) {
             ComingMark(map, navigator.watcher, { shown.value }, cards, right = insets.right, onLook = look)
         }
