@@ -277,8 +277,8 @@ Not checked on a device abroad.
 ## Android Auto
 The car draws the same map, speedometer and warning cards as the phone; turn banner, search, places, route choice and
 reporting are the car library's templates. "Still there?" is asked after passing, as on the phone: by the car's own alert,
-or in cars without those (Car API below 5) by a panel beside the map. The car hides its button row while the screen is
-left alone, so nothing that has to be answered may be put there.
+or in cars without those (Car API below 5) by a panel beside the map. The buttons ask to stay up (Car API 5);
+older cars hide them while the screen is left alone, so nothing that has to be answered may be put there.
 
 A tap on the map picks a place to go to, or says what a mark is; the car passes on only where it was (Car API 5).
 On the way places cannot be picked. Cars with a map behind the wheel (Car API 6) get a session of their own for it,

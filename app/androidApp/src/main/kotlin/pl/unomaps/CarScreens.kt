@@ -74,6 +74,10 @@ fun CarContext.action(resource: Int, onClick: () -> Unit) =
 fun CarContext.located() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+/** Car API 5 can be asked to leave a button up; without that the car hides it a few seconds after the last touch. */
+private fun CarContext.staying(action: Action): Action =
+    if (carAppApiLevel >= 5) Action.Builder(action).setFlags(Action.FLAG_IS_PERSISTENT).build() else action
+
 /** How many rows or tiles this car takes. */
 private fun CarContext.limit(type: Int, otherwise: Int) =
     if (carAppApiLevel >= 2) getCarService(ConstraintManager::class.java).getContentLimit(type) else otherwise
@@ -186,17 +190,17 @@ class DriveScreen(car: CarContext, private val drive: CarDrive) : Screen(car) {
         }
         // Four is what the car takes; the ones that matter most come first.
         val strip = ActionStrip.Builder()
-        actions.take(4).forEach { strip.addAction(it) }
+        actions.take(4).forEach { strip.addAction(carContext.staying(it)) }
         val template = NavigationTemplate.Builder().setActionStrip(strip.build())
         if (carContext.carAppApiLevel >= 2) {
-            template.setMapActionStrip(
-                ActionStrip.Builder()
-                    .addAction(Action.PAN)
-                    .addAction(carContext.action(R.drawable.ic_car_zoom_in) { drive.view.zoomBy(1.0) })
-                    .addAction(carContext.action(R.drawable.ic_car_zoom_out) { drive.view.zoomBy(-1.0) })
-                    .addAction(carContext.action(R.drawable.ic_my_location) { drive.view.recentre() })
-                    .build(),
-            )
+            val onMap = ActionStrip.Builder()
+            listOf(
+                Action.PAN,
+                carContext.action(R.drawable.ic_car_zoom_in) { drive.view.zoomBy(1.0) },
+                carContext.action(R.drawable.ic_car_zoom_out) { drive.view.zoomBy(-1.0) },
+                carContext.action(R.drawable.ic_my_location) { drive.view.recentre() },
+            ).forEach { onMap.addAction(carContext.staying(it)) }
+            template.setMapActionStrip(onMap.build())
         }
         return template.guidance(carContext, navigator).build()
     }
