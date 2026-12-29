@@ -116,7 +116,9 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
                 callbacks {
                     click {
                         onUnhandled { event ->
-                            facts = map.tapped(event)?.let { (at, reach) -> factsAt(at, reach, navigator.watcher.area, traffic) }.orEmpty()
+                            facts = map.tapped(event)?.let { (at, reach) ->
+                                factsAt(at, reach, navigator.watcher.area, traffic, warned = navigator.watcher.warning?.spot)
+                            }.orEmpty()
                             ClickResult.Pass
                         }
                     }
@@ -139,10 +141,9 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
 
         Column(
             Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // The speed stays here whatever comes up under it: a driver finds it without looking for it.
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) {
                     Box(Modifier.onGloballyPositioned { pill = it.boundsInRoot() }) {
                         SpeedPill(navigator, look, navigator.watcher::wrongLimit)

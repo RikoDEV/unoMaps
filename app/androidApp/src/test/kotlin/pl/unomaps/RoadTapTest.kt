@@ -26,6 +26,15 @@ class RoadTapTest {
     }
 
     @Test
+    fun `what a card already warns of is not told again`() {
+        val camera = area.spots.single { it.id == "c" }
+        assertEquals(
+            listOf(RoadFact.Told("ice", 1, false, null, null)),
+            factsAt(Point(52.1, 21.0), 30.0, area, emptyList(), warned = camera),
+        )
+    }
+
+    @Test
     fun `everything under the finger is told and nothing beyond it`() {
         assertEquals(
             listOf(RoadFact.Told("ice", 1, false, null, null), RoadFact.Told("camera", 1, true, 70, null)),

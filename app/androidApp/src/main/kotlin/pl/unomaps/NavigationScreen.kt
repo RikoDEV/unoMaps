@@ -374,7 +374,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                                     else navigator.routeWatch.offered[navigator.preview]
                                     factsAt(at, reach, area.along(offer), traffic, offer?.found.orEmpty().map { it.heard })
                                 } else {
-                                    factsAt(at, reach, area, traffic)
+                                    factsAt(at, reach, area, traffic, warned = navigator.watcher.warning?.spot)
                                 }
                             }.orEmpty()
                             ClickResult.Pass
@@ -453,10 +453,13 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                 }
                 if (navigator.state.isCalculatingNewRoute) Toast(stringResource(R.string.rerouting))
                 if (navigator.state.tripState is TripState.Complete) Toast(stringResource(R.string.arrived))
-                DriveCards(navigator.watcher, Modifier.onGloballyPositioned { cards = it.boundsInRoot() }, onLook = look) {
-                    SpeedPill(navigator, look, navigator.watcher::wrongLimit)
+                // Each card has its own gap below.
+                Column {
+                    DriveCards(navigator.watcher, Modifier.onGloballyPositioned { cards = it.boundsInRoot() }, onLook = look) {
+                        SpeedPill(navigator, look, navigator.watcher::wrongLimit)
+                    }
+                    RoadFacts(facts, { facts = emptyList() })
                 }
-                RoadFacts(facts, { facts = emptyList() })
             }
         }
 

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.maplibre.compose.interaction.ClickEvent
 import org.maplibre.compose.map.MapState
+import uniffi.unomaps_core.Spot
 import uniffi.unomaps_core.categoryOf
 
 /** Something drawn on a road, as told to whoever taps it. */
@@ -43,14 +44,15 @@ sealed interface RoadFact {
 
 /**
  * What is drawn within `reach` metres of `at`, the reported first. `only` stands in for the area's own points where the
- * map shows others.
+ * map shows others, and `warned` is what a card already tells of.
  */
 fun factsAt(
     at: Point, reach: Double, area: Area, traffic: List<Congestion>, only: List<Heard>? = null,
+    warned: Spot? = null,
 ): List<RoadFact> {
     val spots = area.spots.associateBy { it.id }
     val shown = only ?: area.spots.map { Heard(it.id, it.kind, it.point, it.bearing, it.confirmed, area.ends[it.id]) }
-    val told = shown.filter {
+    val told = shown.filter { it.id != warned?.id }.filter {
         // A declared flight is drawn as wide as it is.
         val wide = if (it.kind == "drone_declared") spots[it.id]?.size ?: 0.0 else 0.0
         distanceMetres(it.at, at) <= maxOf(reach, wide) || it.end?.let { end -> onLine(listOf(it.at, end), at).off <= reach } == true

@@ -289,7 +289,7 @@ private fun CarMapContent(navigator: Navigator, view: CarView, bare: Boolean) {
                     click {
                         onUnhandled { event ->
                             facts = map.tapped(event)
-                                ?.let { (at, reach) -> factsAt(at, reach, navigator.watcher.area, traffic) }.orEmpty()
+                                ?.let { (at, reach) -> factsAt(at, reach, navigator.watcher.area, traffic, warned = navigator.watcher.warning?.spot) }.orEmpty()
                             ClickResult.Pass
                         }
                     }
