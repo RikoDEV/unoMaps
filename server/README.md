@@ -207,6 +207,10 @@ Nothing finds servers by itself. A driver types the addresses in, opens a link, 
 A released app takes only `https` addresses, and a relayed one only with the key pinned. A node answers `/v1/trust` with
 the fingerprints of the issuer keys it takes, so that the app can warn that reports would be refused.
 
+A node answers `/v1/info`, and an issuer `/issuer/info`, with its `version`, the protocol number `api` and, for a
+node, what it `offers`. The app's Servers page shows these and says when the two do not go together. The version is the
+release's in the published image; in your own build set `UNOMAPS_VERSION`.
+
 ## Takedown
 Every marker has an id in `/v1/cells`. Put it on a line of the `--hidden` file, with the reason after `#`, and the node
 stops handing it out. It acts on this node only. `/v1/review` lists what drivers reported as wrong on the map.

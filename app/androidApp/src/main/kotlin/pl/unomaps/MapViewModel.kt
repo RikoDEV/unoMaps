@@ -282,6 +282,17 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
             if (selected == place) selected = listed
             val fuller = PlaceApi.details(listed)
             if (selected == listed) selected = fuller
+            // Much of the countryside is mapped with no address: the town it lies in is said instead.
+            if (fuller.detail.isEmpty()) launch {
+                val town = try {
+                    PlaceApi.town(fuller.point)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failed: Exception) {
+                    null
+                }
+                if (town != null && town != fuller.name && selected == fuller) selected = fuller.copy(detail = town)
+            }
             launch { photo = photo(fuller) }
             val page = fuller.extras["wikipedia"] ?: return@launch
             article = article(page, getApplication<Application>().resources.configuration.locales[0].language)

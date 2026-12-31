@@ -84,8 +84,12 @@ fun formatDistance(metres: Double, locale: Locale = Locale.getDefault()): String
 
 private fun JSONObject.text(key: String): String? = optString(key).trim().ifEmpty { null }
 
-private fun address(street: String?, number: String?, city: String?): String =
-    listOfNotNull(listOfNotNull(street, number).joinToString(" ").ifEmpty { null }, city).joinToString(", ")
+/** Where there are no streets, houses are numbered by the village: a number is never told of on its own. */
+private fun address(street: String?, number: String?, city: String?, village: String? = null): String {
+    val road = street ?: village ?: city.takeIf { number != null }
+    val line = road?.let { listOfNotNull(it, number).joinToString(" ") }
+    return listOfNotNull(line, city?.takeIf { it != road }).joinToString(", ")
+}
 
 /** The tags that say what a thing is, the first that applies; the importer of the offline lists goes by the same. */
 private val KINDS = listOf(
@@ -135,7 +139,9 @@ fun parseOverpass(json: String, unnamed: String, from: Point): List<Place> {
         val tags = element.optJSONObject("tags") ?: JSONObject()
         Place(
             name = tags.text("name") ?: tags.text("brand") ?: tags.text("operator") ?: unnamed,
-            detail = address(tags.text("addr:street"), tags.text("addr:housenumber"), tags.text("addr:city")),
+            detail = address(
+                tags.text("addr:street"), tags.text("addr:housenumber"), tags.text("addr:city"), tags.text("addr:place"),
+            ),
             point = Point(at.getDouble("lat"), at.getDouble("lon")),
             hours = tags.text("opening_hours"),
             phone = tags.text("phone") ?: tags.text("contact:phone"),

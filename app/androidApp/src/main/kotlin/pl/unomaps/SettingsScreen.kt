@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -85,7 +86,8 @@ private fun Entry(
 ) {
     DropdownMenuItem(
         onClick = onClick,
-        text = { Text(label) },
+        // The menu does not make room for what trails: a long label, or large letters, would run under it.
+        text = { Text(label, if (trailing == null) Modifier else Modifier.widthIn(max = 164.dp)) },
         shape = if (index == 0) MenuDefaults.leadingItemShape else if (index == count - 1) MenuDefaults.trailingItemShape else MenuDefaults.middleItemShape,
         leadingIcon = { Icon(painterResource(icon), null) },
         trailingContent = trailing,
@@ -171,9 +173,10 @@ fun SettingsScreen(navigator: Navigator, model: MapViewModel, onClose: () -> Uni
         }
     }
     val context = LocalContext.current
-    var picking by rememberSaveable { mutableStateOf(false) }
-    if (picking) {
-        AreaPicker((context.applicationContext as App).offline, navigator.dark, model.sunAt) { picking = false }
+    /** The map over the settings, and what it is up for; see `AreaPicker`. */
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
+    picking?.let { mode ->
+        AreaPicker((context.applicationContext as App).offline, navigator.dark, model.sunAt, mode) { picking = null }
         return
     }
     BackHandler(onBack = back)
@@ -219,7 +222,7 @@ fun SettingsScreen(navigator: Navigator, model: MapViewModel, onClose: () -> Uni
                     Page.Alerts -> AlertsPage(navigator)
                     Page.Sound -> SoundPage(navigator)
                     Page.Map -> MapPage(navigator, model)
-                    Page.Offline -> OfflinePage((context.applicationContext as App).offline) { picking = true }
+                    Page.Offline -> OfflinePage((context.applicationContext as App).offline, navigator, model) { picking = it }
                     Page.Backup -> BackupPage((context.applicationContext as App).backups, navigator)
                     Page.Servers -> ServersPage(navigator.watcher.community) { open(Page.FindServers) }
                     Page.FindServers -> FindServersPage(navigator.watcher.community)

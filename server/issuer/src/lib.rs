@@ -260,4 +260,5 @@ pub fn router(issuer: Arc<Issuer>) -> Router {
             }),
         )
         .with_state(issuer)
+        .merge(unomaps_relay::serve::info_route("/issuer/info", Vec::new()))
 }

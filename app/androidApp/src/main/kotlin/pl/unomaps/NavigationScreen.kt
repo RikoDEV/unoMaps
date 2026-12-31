@@ -292,7 +292,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
         else scope.launch { map.animateCamera(CameraUpdate(zoom = map.cameraPosition.zoom + by)) }
     }
     val shown = rememberGlide(
-        map, me?.coordinates?.lat, me?.coordinates?.lng, me?.courseOverGround?.degrees?.toDouble(),
+        map, me?.coordinates?.lat, me?.coordinates?.lng, me?.courseOverGround?.degrees?.toDouble(), (navigator.speed ?: 0) / 3.6,
         follow, inPictureInPicture, mapHeight, landscape, zoom = if (inPictureInPicture) 0.0 else zoom, shown = pose,
         held = mapHeld(),
     ) { if (navigator.driving) current.map { Point(it.lat, it.lng) } else emptyList() }
@@ -826,7 +826,13 @@ private fun ColumnScope.Preview(
     ) {
         if (landscape) Waypoints(navigator)
         if (navigator.loading) LoadingIndicator(Modifier.align(Alignment.CenterHorizontally))
-        navigator.failed?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+        navigator.failed?.let {
+            Text(stringResource(it), Modifier.padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.error)
+            // Not where the vehicle's figures are waited for: asking again would get the same answer.
+            if (it != R.string.truck_confirm) Button(navigator::planAgain, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(R.string.servers_retry))
+            }
+        }
         navigator.preview?.let { route ->
             val fastest = navigator.routes.minOf(navigator::seconds)
             val seconds = navigator.seconds(route)

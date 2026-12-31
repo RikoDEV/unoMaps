@@ -661,6 +661,24 @@ struct Trust {
     keys: Vec<String>,
 }
 
+/// What of the optional things this node has been given the means to do.
+fn offers(config: &Config) -> Vec<&'static str> {
+    [
+        ("routing", config.valhalla.is_some()),
+        ("search", config.photon.is_some()),
+        ("nearby", config.overpass.is_some()),
+        ("reviews", config.reviews.is_some()),
+        ("wiki", config.wikipedia.is_some()),
+        ("charging", config.charging.is_some() && config.charging_key.is_some()),
+        ("offline_routes", config.route_tiles.is_some()),
+        ("offline_places", config.places.is_some()),
+        ("truck_limits", config.restrictions.is_some()),
+    ]
+    .into_iter()
+    .filter_map(|(name, set)| set.then_some(name))
+    .collect()
+}
+
 pub fn router(node: Arc<Node>) -> Router {
     // Phones send the compact form; JSON is for people trying things out.
     let submit = routing::post(|State(node): State<Arc<Node>>, bytes: Bytes| async move {
@@ -791,5 +809,6 @@ pub fn router(node: Arc<Node>) -> Router {
         )
         .route("/v1/id", routing::get(|State(node): State<Arc<Node>>| async move { Json(node.endpoint.addr()) }))
         .with_state(node.clone())
+        .merge(unomaps_relay::serve::info_route("/v1/info", offers(node.config())))
         .merge(proxy::router(node))
 }

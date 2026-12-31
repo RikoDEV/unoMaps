@@ -22,10 +22,10 @@ private val BACKED_UP: Map<String, Map<String, Holds>> = mapOf(
         listOf("theme", "accent", "markerStyle", "markerColour", "look", "numbers").associateWith { Holds.Number } +
         listOf(
             "autoDrive", "avoidTolls", "avoidMotorways", "avoidFerries", "avoidUnpaved", "buildings", "screenOn", "share",
-            "stopParked", "traffic", "carPrompt",
+            "stopParked", "traffic", "carPrompt", "offlineWifi", "offlineAuto",
         ).associateWith { Holds.Flag } +
         listOf("sound", "audible", "speed", "warnings", "saved", "recent", "queries").associateWith { Holds.Words },
-    "community" to listOf("nodes", "issuers").associateWith { Holds.Words },
+    "community" to listOf("nodes", "issuers", "serverList").associateWith { Holds.Words },
     "trucks" to mapOf("all" to Holds.Words, "selected" to Holds.Number),
     "trips" to mapOf("events" to Holds.Words, "record" to Holds.Flag),
     "reviews" to mapOf("reported" to Holds.Names),
@@ -51,7 +51,7 @@ internal val NOT_BACKED_UP = setOf(
 class BackupData(val made: Long, val stores: Stores, val trips: List<JSONObject>) {
     val places get() = placesFromJson(stores.words("settings", "saved")).size
     val trucks get() = trucksIn(stores.words("trucks", "all")).size
-    val servers get() = listOf("nodes", "issuers").any { stores.words("community", it).isNotBlank() }
+    val servers get() = listOf("nodes", "issuers", "serverList").any { stores.words("community", it).isNotBlank() }
 }
 
 /** The names a file of settings may hold in a backup. */

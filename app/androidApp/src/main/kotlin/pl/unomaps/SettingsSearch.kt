@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.animation.core.Animatable
@@ -108,7 +109,9 @@ internal fun settingsIndex(trucks: Boolean, droneScan: Boolean, numbered: Boolea
     row(Page.Alerts, R.string.category_jams)
     row(Page.Alerts, R.string.category_drones)
     if (droneScan) row(Page.Alerts, R.string.drone_scan, R.string.drone_scan_note)
-    row(Page.Alerts, R.string.reach_label)
+    row(Page.Alerts, R.string.distance_coming, R.string.distances_title)
+    row(Page.Alerts, R.string.distance_near, R.string.distances_title)
+    row(Page.Alerts, R.string.distance_close, R.string.distances_title)
     row(Page.Alerts, R.string.cameras_both, R.string.cameras_both_note)
     row(Page.Alerts, R.string.show_next)
     row(Page.Alerts, R.string.swipe_confirm)
@@ -141,7 +144,10 @@ internal fun settingsIndex(trucks: Boolean, droneScan: Boolean, numbered: Boolea
     row(Page.Map, R.string.traffic_share, R.string.traffic_share_note)
 
     on(Page.Offline, R.string.words_offline)
-    row(Page.Offline, R.string.offline_add)
+    row(Page.Offline, R.string.offline_add, R.string.offline_add_note)
+    row(Page.Offline, R.string.offline_region, R.string.offline_region_note)
+    row(Page.Offline, R.string.offline_wifi, R.string.offline_wifi_note)
+    row(Page.Offline, R.string.offline_auto, R.string.offline_auto_note)
 
     on(Page.Backup, R.string.words_backup)
     row(Page.Backup, R.string.backup_folder)
@@ -152,10 +158,9 @@ internal fun settingsIndex(trucks: Boolean, droneScan: Boolean, numbered: Boolea
     row(Page.Backup, R.string.backup_elsewhere, R.string.backup_elsewhere_note)
 
     on(Page.Servers)
-    row(Page.Servers, R.string.servers_nodes)
-    row(Page.Servers, R.string.servers_issuers)
-    row(Page.Servers, R.string.servers_check, R.string.servers_check_note)
-    row(Page.Servers, R.string.servers_share, R.string.servers_share_note)
+    row(Page.Servers, R.string.servers_add)
+    row(Page.Servers, R.string.servers_check)
+    row(Page.Servers, R.string.servers_operator)
     on(Page.FindServers)
     on(Page.Plugins)
 
@@ -271,6 +276,7 @@ internal fun SettingsSearchField(typed: String, onType: (String) -> Unit) {
 @Composable
 internal fun FoundSettings(typed: String, trucks: Boolean, numbered: Boolean, onOpen: (Page, Sought?) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     // Another language has other names.
     val index = remember(trucks, numbered, LocalConfiguration.current) { Index(context, trucks, numbered) }
     val found = remember(typed, index) { findSettings(typed, index.names, index.also).map { index.all[it] to index.names[it] } }
@@ -288,7 +294,7 @@ internal fun FoundSettings(typed: String, trucks: Boolean, numbered: Boolean, on
                 val page = setting.page
                 ActionRow(
                     shapes, name,
-                    { onOpen(page, if (setting.at == 0) null else Sought(likeness(context.getString(setting.at)), setting.group)) },
+                    { onOpen(page, if (setting.at == 0) null else Sought(likeness(resources.getString(setting.at)), setting.group)) },
                     stringResource(if (setting.at == 0) page.summary else page.title),
                     leading = { ShapeIcon(shapeOf(page), page.colour, page.icon) },
                 )

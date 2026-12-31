@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.unomaps_core.AlertSettings
 import uniffi.unomaps_core.Category
-import uniffi.unomaps_core.Reach
 
 /** How one kind of warning is heard. */
 enum class Sound { Voice, Chime, Silent }
@@ -22,7 +21,10 @@ enum class Output {
 /** What the driver wants to be warned of, and how. */
 data class WarningSettings(
     val off: Set<Category> = emptySet(),
-    val reach: Reach = Reach.NORMAL,
+    /** Metres: from where a thing is shown as coming, from where it is said, and where the second beep sounds. */
+    val comingMetres: Int = 2000,
+    val nearMetres: Int = 500,
+    val closeMetres: Int = 200,
     val showNext: Boolean = false,
     val sounds: Map<Category, Sound> = emptyMap(),
     /** Chimes in place of every spoken warning; turn instructions still speak. */
@@ -42,7 +44,7 @@ data class WarningSettings(
     val quietMusic: Boolean = true,
     /** At 100 the music is paused instead. */
     val musicCut: Int = 70,
-    /** Chime once more when a camera or police already told of is close. */
+    /** Chime once more when a thing already told of is close. */
     val closeBeep: Boolean = true,
     /** Also warn of speed cameras for the traffic coming the other way. */
     val camerasBoth: Boolean = false,
@@ -53,11 +55,11 @@ data class WarningSettings(
         return if (wordless && chosen == Sound.Voice) Sound.Chime else chosen
     }
 
-    fun alerts(heavy: Boolean) = AlertSettings(off.toList(), reach, showNext, heavy, camerasBoth)
+    fun alerts(heavy: Boolean) = AlertSettings(off.toList(), comingMetres.toUInt(), nearMetres.toUInt(), closeMetres.toUInt(), showNext, heavy, camerasBoth)
 
     fun toJson(): String = JSONObject()
         .put("off", JSONArray(off.map { it.name }))
-        .put("reach", reach.name).put("next", showNext)
+        .put("coming", comingMetres).put("near", nearMetres).put("close", closeMetres).put("next", showNext)
         .put("sounds", JSONObject(sounds.entries.associate { it.key.name to it.value.name }))
         .put("chimeOnly", chimeOnly).put("sayWeight", sayWeight).put("tellPassed", tellPassed).put("swipe", swipe).put("volume", volume).put("output", output.name)
         .put("droneScan", droneScan).put("quietMusic", quietMusic).put("musicCut", musicCut).put("closeBeep", closeBeep).put("camerasBoth", camerasBoth)
@@ -71,17 +73,21 @@ data class WarningSettings(
             val off = o.optJSONArray("off")
             val sounds = o.optJSONObject("sounds")
             return WarningSettings(
-                (0 until (off?.length() ?: 0)).mapNotNull { named<Category>(off!!.getString(it)) }.toSet(),
-                named<Reach>(o.optString("reach")) ?: Reach.NORMAL,
-                o.optBoolean("next"),
-                sounds?.keys()?.asSequence()?.mapNotNull { key ->
+                off = (0 until (off?.length() ?: 0)).mapNotNull { named<Category>(off!!.getString(it)) }.toSet(),
+                showNext = o.optBoolean("next"),
+                // What was chosen before there were distances was one of three words.
+                comingMetres = o.optInt("coming", mapOf("SHORT" to 1000, "LONG" to 3000)[o.optString("reach")] ?: 2000)
+                    .coerceIn(1000, 5000),
+                nearMetres = o.optInt("near", 500).coerceIn(300, 2000),
+                closeMetres = o.optInt("close", 200).coerceIn(100, 500),
+                sounds = sounds?.keys()?.asSequence()?.mapNotNull { key ->
                     val category = named<Category>(key)
                     val sound = named<Sound>(sounds.optString(key))
                     if (category != null && sound != null) category to sound else null
                 }?.toMap().orEmpty(),
-                o.optBoolean("chimeOnly"), o.optBoolean("swipe"), o.optInt("volume", 100).coerceIn(10, 100),
-                named<Output>(o.optString("output")) ?: Output.Media,
-                o.optBoolean("droneScan"),
+                chimeOnly = o.optBoolean("chimeOnly"), swipe = o.optBoolean("swipe"), volume = o.optInt("volume", 100).coerceIn(10, 100),
+                output = named<Output>(o.optString("output")) ?: Output.Media,
+                droneScan = o.optBoolean("droneScan"),
                 sayWeight = o.optBoolean("sayWeight"),
                 tellPassed = o.optBoolean("tellPassed"),
                 quietMusic = o.optBoolean("quietMusic", true),

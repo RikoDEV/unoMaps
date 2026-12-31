@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import androidx.compose.ui.platform.LocalConfiguration
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +69,7 @@ fun openState(hours: String?): Pair<String, androidx.compose.ui.graphics.Color>?
     val time = DateFormat.getTimeFormat(context).format(Date.from(change.atZone(ZoneId.systemDefault()).toInstant()))
     // The day is said where it is not the next time the clock shows that hour.
     val at = if (change.isBefore(now.plusHours(24))) time
-    else change.dayOfWeek.getDisplayName(TextStyle.SHORT, context.resources.configuration.locales[0]) + " " + time
+    else change.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalConfiguration.current.locales[0]) + " " + time
     return "$word · ${stringResource(if (state.open) R.string.closes_at else R.string.opens_at, at)}" to colour
 }
 

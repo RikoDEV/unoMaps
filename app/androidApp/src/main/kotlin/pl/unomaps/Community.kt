@@ -98,6 +98,25 @@ class Community(private val context: Context) {
         get() = prefs.getString("issuers", "").orEmpty()
         set(value) = prefs.edit().putString("issuers", value).apply()
 
+    private var savedServers: String
+        get() = prefs.getString("serverList", "").orEmpty()
+        set(value) = prefs.edit().putString("serverList", value).apply()
+
+    /** The servers the driver has to switch between, beside the built-in ones. */
+    var servers: List<SavedServer>
+        get() = withInUse(savedFromJson(savedServers), ownNodes, ownIssuers)
+        set(value) {
+            savedServers = savedToJson(value)
+        }
+
+    /** Null for the built-in ones. */
+    fun use(server: SavedServer?) {
+        // One in use that was never saved would be gone with the switch.
+        servers = servers
+        ownNodes = server?.nodes.orEmpty()
+        ownIssuers = server?.issuers.orEmpty()
+    }
+
     /** Reports this phone made: it knows about them already. */
     fun mine(id: String) = has("mine", id)
 

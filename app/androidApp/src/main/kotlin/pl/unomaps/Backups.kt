@@ -1,5 +1,7 @@
 package pl.unomaps
 
+import java.io.InputStream
+import java.io.ByteArrayOutputStream
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -206,7 +208,7 @@ class Backups(private val app: Context) {
 
     /** What is in the file. Throws [NeedsPassword] if only the driver can open it. */
     fun read(file: Uri): BackupData {
-        val bytes = resolver.openInputStream(file)?.use { it.readNBytes(LARGEST + 1) } ?: throw IOException("cannot be read")
+        val bytes = resolver.openInputStream(file)?.use { it.upTo(LARGEST + 1) } ?: throw IOException("cannot be read")
         if (bytes.size > LARGEST) throw NotABackup()
         val text = bytes.decodeToString()
         val locked = LockedBackup.of(text) ?: return readBackup(text)
@@ -272,4 +274,16 @@ class BackupJob : JobService() {
     }
 
     override fun onStopJob(params: JobParameters) = false
+}
+
+/** The first `most` bytes, or all there are. The platform's own way of asking this is newer than the phones served. */
+internal fun InputStream.upTo(most: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val part = ByteArray(64 * 1024)
+    while (out.size() < most) {
+        val got = read(part, 0, minOf(part.size, most - out.size()))
+        if (got < 0) break
+        out.write(part, 0, got)
+    }
+    return out.toByteArray()
 }

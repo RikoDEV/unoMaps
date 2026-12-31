@@ -3,12 +3,9 @@ package pl.unomaps
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.derivedStateOf
 import android.os.SystemClock
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.offset
@@ -98,9 +95,8 @@ fun ahead(line: List<Point>, at: Point, metres: Double): Pair<Point, Double>? {
 }
 
 /**
- * Glides the car from one position fix to the next, and with `follow` moves the camera along every frame, so that
- * nothing jumps. A null bearing keeps the last one. Given the line being driven, the car keeps up with the position
- * instead of trailing it by one fix.
+ * Keeps the car moving between position fixes, and with `follow` moves the camera along every frame, so that nothing
+ * jumps: see [Motion]. A null bearing keeps the last one. `speed` is in metres a second.
  */
 @Composable
 fun rememberGlide(
@@ -108,6 +104,7 @@ fun rememberGlide(
     lat: Double?,
     lon: Double?,
     bearing: Double?,
+    speed: Double,
     follow: Boolean,
     small: Boolean,
     mapHeight: Int,
@@ -121,10 +118,8 @@ fun rememberGlide(
     along: () -> List<Point> = { emptyList() },
 ): State<Pose?> {
     val density = LocalDensity.current
-    var fixedAt by remember { mutableStateOf(0L) }
-    var fix by remember { mutableStateOf<Point?>(null) }
-    // Metres between the last two fixes: what the next one is expected to add.
-    var step by remember { mutableStateOf(0.0) }
+    val motion = remember { Motion() }
+    var fixed by remember { mutableStateOf<List<Any?>?>(null) }
     val usual = if (small) 15.0 else 17.3
     // Eased on its own: a tap on the zoom must not restart the car's way to its next position.
     val zoomed = remember { Animatable(zoom.toFloat()) }
@@ -133,32 +128,29 @@ fun rememberGlide(
             if (!held()) map.setCameraPosition(map.cameraPosition.copy(zoom = usual + value))
         } else zoomed.snapTo(zoom.toFloat())
     }
-    LaunchedEffect(lat, lon, bearing, follow, small, mapHeight, insets) {
+    LaunchedEffect(lat, lon, bearing, speed, follow, small, mapHeight, insets) {
         if (lat == null || lon == null) {
+            motion.clear()
+            fixed = null
             shown.value = null
             return@LaunchedEffect
         }
-        val here = Point(lat, lon)
-        if (here != fix) {
-            // A leap is a lost signal coming back, not speed.
-            step = fix?.let { distanceMetres(it, here) }?.takeIf { it < 80 } ?: 0.0
-            fix = here
+        // Only news of the car itself: a restart for the screen's sake must not set the car back.
+        val news = listOf(lat, lon, bearing, speed)
+        if (news != fixed) {
+            fixed = news
+            val pose = Pose(lat, lon, bearing ?: shown.value?.bearing ?: 0.0)
+            motion.fix(pose, speed, along(), SystemClock.elapsedRealtime())
         }
-        val next = if (step > 1) ahead(along(), here, step) else null
-        val target = if (next == null) Pose(lat, lon, bearing ?: shown.value?.bearing ?: 0.0)
-        else Pose(next.first.lat, next.first.lon, next.second)
-        val from = shown.value ?: target
-        val now = SystemClock.elapsedRealtime()
-        // As long as the last gap between fixes took, so the car keeps moving until the next one arrives.
-        val duration = (now - fixedAt).coerceIn(100L, 1_500L).toInt()
-        fixedAt = now
+        val since = SystemClock.elapsedRealtime()
         // Pushes the car into the lower part of the screen, to show more road ahead.
         // Lower still in the small window, where the banner and the speed leave little map and it is the road ahead that
         // counts.
         val share = if (small) 0.48f else if (landscape) 0.3f else 0.34f
         val top = with(density) { (mapHeight * share).toDp() }
-        animate(0f, 1f, animationSpec = tween(duration, easing = LinearEasing)) { t, _ ->
-            val pose = from.towards(target, t)
+        while (true) {
+            val now = SystemClock.elapsedRealtime()
+            val pose = motion.at(now) ?: break
             shown.value = pose
             if (follow && !held()) {
                 map.setCameraPosition(
@@ -173,6 +165,8 @@ fun rememberGlide(
                     ),
                 )
             }
+            if (now - since >= SETTLED_MS) break
+            withFrameNanos {}
         }
     }
     return shown

@@ -26,6 +26,7 @@ class App : Application() {
         Connection.init(this)
         LocalRouter.init(this, offline.store.root(Held.Tiles), offline::routable)
         PlaceIndex.init(offline.store.root(Held.Places))
+        offline.watch()
         offline.resume()
         backups.begin()
     }

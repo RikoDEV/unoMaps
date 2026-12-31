@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import uniffi.unomaps_core.Category
-import uniffi.unomaps_core.Reach
 
 @Composable
 fun GeneralPage(navigator: Navigator) {
@@ -350,22 +349,32 @@ fun AlertsPage(navigator: Navigator) {
             }
         }
     }
-    Group(R.string.settings_how) {
+    Group(R.string.distances_title) {
         row {
-            ButtonsRow(
-                it, stringResource(R.string.reach_label), Reach.entries, warnings.reach,
-                { reach ->
-                    stringResource(
-                        when (reach) {
-                            Reach.SHORT -> R.string.reach_short
-                            Reach.NORMAL -> R.string.reach_normal
-                            Reach.LONG -> R.string.reach_long
-                        },
-                    )
-                },
-                leading = { RowIcon(R.drawable.ic_s_ruler) },
-            ) { reach -> navigator.change(warnings.copy(reach = reach)) }
+            SliderRow(
+                it, stringResource(R.string.distance_coming, formatDistance(warnings.comingMetres.toDouble())),
+                warnings.comingMetres / 100, 10..50, R.drawable.ic_s_map,
+            ) { v -> navigator.change(warnings.copy(comingMetres = v * 100)) }
         }
+        row {
+            SliderRow(
+                it, stringResource(R.string.distance_near, formatDistance(warnings.nearMetres.toDouble())),
+                warnings.nearMetres / 100, 3..20, R.drawable.ic_s_warning,
+            ) { v -> navigator.change(warnings.copy(nearMetres = v * 100)) }
+        }
+        row {
+            SliderRow(
+                it, stringResource(R.string.distance_close, formatDistance(warnings.closeMetres.toDouble())),
+                warnings.closeMetres / 50, 2..10, R.drawable.ic_s_repeat,
+            ) { v -> navigator.change(warnings.copy(closeMetres = v * 50)) }
+        }
+    }
+    Text(
+        stringResource(R.string.distances_note),
+        Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Group(R.string.settings_how) {
         row {
             SwitchRow(it, R.string.cameras_both, warnings.camerasBoth, R.drawable.ic_g_speed_camera, R.string.cameras_both_note) { on ->
                 navigator.change(warnings.copy(camerasBoth = on))
@@ -378,36 +387,6 @@ fun AlertsPage(navigator: Navigator) {
                 navigator.change(warnings.copy(tellPassed = on))
             }
         }
-    }
-}
-
-/** Other nodes and issuers than the built-in ones. */
-@Composable
-fun ServersPage(community: Community, onFind: () -> Unit) {
-    var nodes by remember(serversTaken) { mutableStateOf(community.ownNodes) }
-    var issuers by remember(serversTaken) { mutableStateOf(community.ownIssuers) }
-    Group {
-        row {
-            Field(it, R.string.servers_nodes, nodes, R.drawable.ic_server) { text -> nodes = text; community.ownNodes = text }
-        }
-        row {
-            Field(it, R.string.servers_issuers, issuers, R.drawable.ic_s_key) { text -> issuers = text; community.ownIssuers = text }
-        }
-    }
-    Note(R.string.servers_note)
-    ServerTools(community, onFind)
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun Field(shapes: ListItemShapes, label: Int, value: String, icon: Int, onChange: (String) -> Unit) {
-    SegmentedListItem(shapes = shapes, colors = rowColours(), modifier = Modifier.sought(stringResource(label), shapes.shape)) {
-        OutlinedTextField(
-            value, onChange, Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            leadingIcon = { RowIcon(icon) },
-            label = { Text(stringResource(label)) },
-        )
     }
 }
 

@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-private const val MONTH_MS = 30 * 86_400_000L
+internal const val MONTH_MS = 30 * 86_400_000L
 
 private fun scoreColour(score: Int) = when {
     score >= 80 -> Color(0xFF2E7D32)
@@ -114,6 +114,7 @@ fun TripsScreen(log: TripLog, style: String, onClose: () -> Unit) {
 @Composable
 private fun TripList(log: TripLog, onOpen: (Trip) -> Unit) {
     var clearing by rememberSaveable { mutableStateOf(false) }
+    var exporting by rememberSaveable { mutableStateOf(false) }
     val trips = log.trips
     val month = trips.filter { it.start >= System.currentTimeMillis() - MONTH_MS }
     overallScore(month)?.let { score ->
@@ -152,9 +153,11 @@ private fun TripList(log: TripLog, onOpen: (Trip) -> Unit) {
     Group(R.string.trips_data) {
         row { SwitchRow(it, R.string.trips_record, log.recording, R.drawable.ic_trips, R.string.trips_record_note, log::record) }
         if (trips.isNotEmpty()) {
+            row { ActionRow(it, stringResource(R.string.export_trips), { exporting = true }, leading = { RowIcon(R.drawable.ic_s_download) }) }
             row { ActionRow(it, stringResource(R.string.trips_clear), { clearing = true }, leading = { RowIcon(R.drawable.ic_close) }) }
         }
     }
+    if (exporting) TripExportSheet(trips, one = false) { exporting = false }
     if (clearing) {
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -199,13 +202,17 @@ private fun Rows.Part(label: Int, events: String, points: Int, cap: Int) {
 
 @Composable
 private fun TripPage(trip: Trip, style: String, events: List<TripEvents.Event>, onDelete: () -> Unit) {
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    if (exporting) TripExportSheet(listOf(trip), one = true) { exporting = false }
     ScoreBadge(trip.score, 128.dp)
     Text(name(trip), style = MaterialTheme.typography.titleMediumEmphasized, textAlign = TextAlign.Center)
     Text(
         date(trip.start), style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (trip.path.size >= 2) RouteCard(trip.path, style)
+    // Cut where the position jumped, so that no line is drawn over ground that was not driven.
+    val lines = remember(trip) { drawn(trip.path) }
+    if (lines.isNotEmpty()) RouteCard(lines.flatten(), style, lines = lines)
     val known = (100 * trip.knownMetres / trip.metres).roundToInt().coerceIn(0, 100)
     val speeding = stringResource(R.string.trip_limit_known, known)
     val braking = pluralStringResource(R.plurals.trip_times, trip.brakes, trip.brakes)
@@ -233,6 +240,7 @@ private fun TripPage(trip: Trip, style: String, events: List<TripEvents.Event>, 
     )
     Group(R.string.trip_numbers) {
         labels.forEach { (label, value, icon) -> row { InfoRow(it, label, value, icon) } }
+        row { ActionRow(it, stringResource(R.string.export_trip), { exporting = true }, leading = { RowIcon(R.drawable.ic_s_download) }) }
         row { ActionRow(it, stringResource(R.string.trip_delete), onDelete, leading = { RowIcon(R.drawable.ic_close) }) }
     }
 }
@@ -246,8 +254,12 @@ fun RouteCard(
     to: Place? = null,
     /** The slow parts of a way yet to be driven. */
     slow: List<Part> = emptyList(),
+    /** What is drawn, where the path is not one unbroken line. */
+    lines: List<List<Point>> = listOf(path),
 ) {
-    val line = remember(path) { geoJson("LineString", JSONArray(path.map { it.pair() })) }
+    val line = remember(lines) {
+        geoJson("MultiLineString", JSONArray(lines.map { piece -> JSONArray(piece.map { it.pair() }) }))
+    }
     val start = remember(path) { geoJson("Point", path.first().pair()) }
     val end = remember(path) { geoJson("Point", path.last().pair()) }
     val box = remember(path) {

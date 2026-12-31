@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import android.os.Looper
 import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
@@ -30,8 +31,11 @@ fun LocationManager.precisely(every: Long, on: Executor, listener: LocationListe
     if (Build.VERSION.SDK_INT >= 31 && hasProvider(LocationManager.FUSED_PROVIDER)) {
         val request = LocationRequest.Builder(every).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
         requestLocationUpdates(LocationManager.FUSED_PROVIDER, request, on, listener)
-    } else {
+    } else if (Build.VERSION.SDK_INT >= 30) {
         requestLocationUpdates(LocationManager.GPS_PROVIDER, every, 0f, on, listener)
+    } else {
+        // Android 10 takes no executor; the thread it is told on is the one everyone here asks for.
+        requestLocationUpdates(LocationManager.GPS_PROVIDER, every, 0f, listener, Looper.getMainLooper())
     }
 }
 

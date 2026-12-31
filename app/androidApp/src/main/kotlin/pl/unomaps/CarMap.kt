@@ -274,6 +274,7 @@ private fun CarMapContent(navigator: Navigator, view: CarView, bare: Boolean) {
         if (navigator.driving) me?.coordinates?.lat else here?.lat,
         if (navigator.driving) me?.coordinates?.lng else here?.lon,
         if (navigator.driving) me?.courseOverGround?.degrees?.toDouble() else here?.bearing,
+        speed = (navigator.speed ?: 0) / 3.6,
         follow = view.following && !choosing,
         small = false,
         mapHeight = height,

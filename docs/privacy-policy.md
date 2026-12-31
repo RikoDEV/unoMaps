@@ -21,7 +21,7 @@ Our server software does not log requests or addresses. The company hosting a se
 - **Planning a route:** Start, destination and route options; for a truck also its size, weight and whether it carries dangerous goods. Reports are fetched for the areas along the route, which shows roughly where it goes. In a downloaded area the phone plans the route itself and asks the server only for a way round a jam, or if it finds no route.
 - **Driving:** The map areas around you (about 250 km² each), to fetch warnings and traffic. Without a route also your latest positions, to tell which road you are on and what is ahead; in a downloaded area the phone works this out itself. Once a minute, without any identifier, the area you are in, to count drivers nearby; this is forgotten after 3 minutes.
 - **Search and places:** What you type and your position, rounded to about 1 km. The point or area, if you long-press the map or look for a kind of place. For a place you open: which one it is, and a route to it from where you are. On a route, the road ahead, to find filling stations, rest areas and tolls on it.
-- **Downloaded maps:** Which area you download: the map comes from the map server, everything else from ours.
+- **Downloaded maps:** Which area you download: the map comes from the map server, everything else from ours. Areas are renewed by themselves before they grow old, also with the app closed, which tells both again; this can be switched off.
 - **Reviews:** To show them: the area around the places on screen. If you publish one: your rating and text, the name you sign with, if any, the place and the time. It is public under CC BY 4.0 through Mangrove Reviews (Switzerland), and each place has its own key unless you link your reviews. You can delete a review, but not copies others have made.
 - **Reports and votes:** What you report, where and when, the direction, a code for the road name and GPS accuracy; for an unmarked police car also its make, if you give it. Signed with a one-time key, without a name. Other drivers see it, and other unoMaps servers, which others may run, get a copy. Later the app asks whether your reports and likes were confirmed, so the server knows this phone is interested in them. If you switch it on, passing an unconfirmed report without answering is sent too.
 - **Speed sharing (on until you turn it off):** Your speed on short stretches of road, without the first and last 300 m of a trip. In a queue it is sent right away, sometimes while you are still standing in it. You can turn this off in Settings, Map.
@@ -32,7 +32,7 @@ Our server software does not log requests or addresses. The company hosting a se
 - **OpenFreeMap:** The phone fetches the map straight from OpenFreeMap, which sees your IP address and the part of the map you look at.
 - **Place information:** Our server asks Photon (komoot), Overpass, Wikipedia, Wikimedia, Mangrove Reviews and Open Charge Map for you. They get the search, place or area in question, not your IP address.
 - **Voice:** Directions are read out by the phone's speech engine. Voice search uses the phone's speech recognition, which may send the recording to its maker, such as Google. Each has its own privacy terms.
-- **Servers you add:** They receive the same data as ours, under their operator's rules.
+- **Servers you add:** They receive the same data as ours, under their operator's rules. Opening the Servers page asks each of your servers whether it is there.
 - **Plugins:** A plugin you turn on is told which map areas are around you and along your routes. It gets your exact position and your reports only if you allow it, and handles them under its own terms.
 - **List of servers:** Fetched only when you open “Find servers”. The server it comes from sees your IP address.
 
@@ -54,7 +54,7 @@ Map errors, with the place and time: up to 90 days.
 
 ## What stays on your phone
 
-Saved and recent places, searches, your reviews and their keys, settings, truck profiles, trips and driving scores, drones heard, and the map areas and search results you viewed recently. It goes when you delete the app. It is copied off the phone only if you make a backup or turn on automatic ones; that file goes where you choose, and is encrypted only if you set a password.
+Saved and recent places, searches, your reviews and their keys, settings, truck profiles, trips and driving scores (a file of trips leaves the phone only when you export one), drones heard, and the map areas and search results you viewed recently. It goes when you delete the app. It is copied off the phone only if you make a backup or turn on automatic ones; that file goes where you choose, and is encrypted only if you set a password.
 
 ## Legal basis (GDPR)
 

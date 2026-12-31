@@ -241,6 +241,7 @@ jobs:
         with:
           context: .
           file: server/Dockerfile
+          build-args: UNOMAPS_VERSION=${{ env.VERSION }}
           push: ${{ env.PUSH == 'true' }}
           tags: ${{ steps.tags.outputs.tags }}
           cache-from: type=gha

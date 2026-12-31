@@ -94,6 +94,27 @@ pub fn contact_address(text: &str) -> Result<String, String> {
     }
 }
 
+/// The protocol between the app and these servers. Raised when one could no longer work with the other as it was.
+pub const API: u32 = 1;
+
+/// What a server is, so that the app can say whether the two go together.
+#[derive(Clone, serde::Serialize)]
+pub struct Info {
+    /// The release this was built as.
+    pub version: &'static str,
+    pub api: u32,
+    /// The optional things this one has been set up to do.
+    pub offers: Vec<&'static str>,
+}
+
+/// Answers `path` with what this server is.
+pub fn info_route(path: &str, offers: Vec<&'static str>) -> Router {
+    // A release's image is built with its number; anything else is what the sources say.
+    let version = option_env!("UNOMAPS_VERSION").filter(|v| !v.is_empty()).unwrap_or(env!("CARGO_PKG_VERSION"));
+    let answer = axum::Json(Info { version, api: API, offers });
+    Router::new().route(path, axum::routing::get(move || std::future::ready(answer.clone())))
+}
+
 /// Answers `path` with the operator's address.
 pub fn contact_route(path: &str, contact: String) -> Router {
     let answer = axum::Json(std::collections::HashMap::from([("contact", contact)]));

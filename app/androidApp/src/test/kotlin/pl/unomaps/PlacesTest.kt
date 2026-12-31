@@ -41,6 +41,15 @@ class PlacesTest {
         assertNull(places[0].phone)
     }
 
+    @Test fun aHouseNumberIsNeverAloneInTheDetail() {
+        fun detail(tags: String) =
+            parseOverpass("""{"elements":[{"type":"node","lat":52.0,"lon":21.0,"tags":{$tags}}]}""", "Fuel", warsaw)[0].detail
+        assertEquals("", detail(""" "addr:housenumber":"1" """))
+        assertEquals("Zabierzów 1", detail(""" "addr:housenumber":"1","addr:place":"Zabierzów" """))
+        assertEquals("Zabierzów 1", detail(""" "addr:housenumber":"1","addr:city":"Zabierzów" """))
+        assertEquals("Zabierzów 1, Bochnia", detail(""" "addr:housenumber":"1","addr:place":"Zabierzów","addr:city":"Bochnia" """))
+    }
+
     @Test fun distances() {
         assertEquals(111_195.0, distanceMetres(Point(0.0, 0.0), Point(1.0, 0.0)), 1.0)
         assertEquals("40 m", formatDistance(42.0))

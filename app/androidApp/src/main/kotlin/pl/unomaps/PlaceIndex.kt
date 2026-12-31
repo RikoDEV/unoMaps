@@ -26,10 +26,12 @@ data class Listed(
     val extras: String = "",
 ) {
     fun place(): Place {
-        val where = listOf(street, number).filter(String::isNotEmpty).joinToString(" ")
+        // A number with no street is the village's: never told of on its own.
+        val road = street.ifEmpty { if (number.isEmpty()) "" else town }
+        val where = if (road.isEmpty()) "" else listOf(road, number).filter(String::isNotEmpty).joinToString(" ")
         // A bare address is called by its street and number.
         val title = name.ifEmpty { if (kind.isEmpty()) where else "" }
-        val detail = listOf(if (title == where) "" else where, if (title == town) "" else town).filter(String::isNotEmpty)
+        val detail = listOf(if (title == where) "" else where, if (title == town || road == town) "" else town).filter(String::isNotEmpty)
         return Place(
             title, detail.joinToString(", "), Point(lat, lon),
             hours.ifEmpty { null }, phone.ifEmpty { null }, website.ifEmpty { null }, kind,

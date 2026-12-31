@@ -757,7 +757,8 @@ class Navigator(private val app: Application) {
         planAgain()
     }
 
-    private fun planAgain() {
+    /** Also for the driver, after a route that could not be had. */
+    fun planAgain() {
         val to = destination ?: return
         plan(to, plannedFrom, stops)
     }
@@ -767,6 +768,9 @@ class Navigator(private val app: Application) {
     }
 
     /** The route being looked at or driven. */
+    /** The road of the drive, or of the route being looked at; empty without one. */
+    fun routeLine() = line()
+
     private fun line() = (if (driving) state.routeGeometry else preview?.geometry.orEmpty()).map { Point(it.lat, it.lng) }
 
     /** The road ahead, for searching along it. */
@@ -1026,8 +1030,9 @@ class Navigator(private val app: Application) {
     private fun judge(signed: Int?, road: Road?) {
         // At a camera and in a section their own limit counts, with a tolerance of its own.
         // One for the other direction says nothing of this one's limit.
-        val camera = watcher.warning
-            ?.takeIf { categoryOf(it.spot.kind) == Category.CAMERA && it.distance < 500 && !it.otherSide }
+        // From 500 metres whatever distance the driver chose to be warned at: until then it is only shown as coming.
+        val camera = listOfNotNull(watcher.warning, watcher.coming?.takeIf { !it.uncertain })
+            .firstOrNull { categoryOf(it.spot.kind) == Category.CAMERA && it.distance < 500 && !it.otherSide }
         val section = watcher.section
         val own = camera?.spot?.limit ?: section?.limit
         val settings = if (camera == null && section == null) settings else settings.copy(

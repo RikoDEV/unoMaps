@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import android.media.AudioAttributes
@@ -387,6 +388,7 @@ class Voice(private val app: Application) : SpokenInstructionObserver {
     }
 
     /** How much quieter the media volume became, in millibels. */
+    @SuppressLint("WrongConstant") // The type of an output just listed is one the volume can be asked for.
     private fun lost(was: Int, to: Int): Int {
         val device = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             .firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET }

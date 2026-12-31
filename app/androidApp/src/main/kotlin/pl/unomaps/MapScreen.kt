@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
@@ -133,6 +134,7 @@ fun MapScreen(
     var trips by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -233,7 +235,7 @@ fun MapScreen(
         pace = 0.0
     }
     val shown = rememberGlide(
-        map, at?.latitude, at?.longitude, course, follow, small = false, mapHeight, landscape, shown = pose,
+        map, at?.latitude, at?.longitude, course, pace, follow, small = false, mapHeight, landscape, shown = pose,
         held = mapHeld(),
     )
     LocationTrackingEffect(location, enabled = follow && !asDriving) {
@@ -561,7 +563,7 @@ fun MapScreen(
                         ResultsList(
                             places, model.saved,
                             distance = { place ->
-                                if (along) context.getString(R.string.in_distance, formatDistance(onLine(corridor, place.point).along))
+                                if (along) resources.getString(R.string.in_distance, formatDistance(onLine(corridor, place.point).along))
                                 else from?.let { formatDistance(distanceMetres(it, place.point)) }
                             },
                             action = action, onClick = pick, onRoute = route, onSave = model::save,

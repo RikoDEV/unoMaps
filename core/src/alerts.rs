@@ -120,25 +120,35 @@ pub struct Fix {
     pub named: Vec<Named>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Default, uniffi::Enum)]
-pub enum Reach {
-    Short,
-    #[default]
-    Normal,
-    Long,
-}
-
-#[derive(Clone, Debug, Default, uniffi::Record)]
+#[derive(Clone, Debug, uniffi::Record)]
 pub struct AlertSettings {
     /// Kinds of thing the driver does not want to hear about. They stay on the map.
     pub off: Vec<Category>,
-    pub reach: Reach,
+    /// The three stages of a warning, in metres along the road: from where it is shown as coming, from where it is said
+    /// and put on its card, and where it sounds again. At speed the last two come earlier.
+    pub coming_m: u32,
+    pub near_m: u32,
+    pub close_m: u32,
     /// Also show the warning after the current one.
     pub show_next: bool,
     /// The vehicle is held to lower limits (trailers and trucks).
     pub heavy: bool,
     /// Also warn of speed cameras that watch the traffic coming the other way.
     pub cameras_both: bool,
+}
+
+impl Default for AlertSettings {
+    fn default() -> Self {
+        AlertSettings {
+            off: Vec::new(),
+            coming_m: 2_000,
+            near_m: 500,
+            close_m: 200,
+            show_next: false,
+            heavy: false,
+            cameras_both: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -174,7 +184,7 @@ pub struct Outcome {
     pub coming: Option<Warning>,
     /// Sound this now: it is new, or has just become certain enough to say.
     pub announce: Option<Warning>,
-    /// A camera or police already told of is now close: a second, wordless sound, once.
+    /// A thing already told of is now close: a second, wordless sound, once.
     pub close: Option<Warning>,
     /// Just gone past: was it there?
     pub passed: Option<Spot>,
@@ -414,24 +424,15 @@ fn late(speed: Option<u32>) -> f64 {
     (f64::from(speed.unwrap_or(0)) / 3.6 * 10.0).max(150.0)
 }
 
-/// How near a thing is when it is warned of, out loud and on its card: this far, or this many seconds away at speed.
-/// Further off it is only shown as coming.
-fn near(speed: Option<u32>) -> f64 {
-    (f64::from(speed.unwrap_or(0)) / 3.6 * 20.0).max(500.0)
+/// How near a thing is when it is warned of, out loud and on its card: as far as asked, or this many seconds away at
+/// speed. Further off it is only shown as coming.
+fn near(speed: Option<u32>, metres: u32) -> f64 {
+    (f64::from(speed.unwrap_or(0)) / 3.6 * 20.0).max(f64::from(metres))
 }
 
-/// How near a camera or police sound a second time: this far, or this many seconds away at speed.
-fn close(speed: Option<u32>) -> f64 {
-    (f64::from(speed.unwrap_or(0)) / 3.6 * 6.0).max(200.0)
-}
-
-/// Kilometres ahead, not seconds: the driver wants to know early, and to watch the distance count down.
-fn warn_distance(reach: Reach) -> f64 {
-    match reach {
-        Reach::Short => 1_000.0,
-        Reach::Normal => 2_000.0,
-        Reach::Long => 3_000.0,
-    }
+/// How near a thing sounds a second time, likewise.
+fn close(speed: Option<u32>, metres: u32) -> f64 {
+    (f64::from(speed.unwrap_or(0)) / 3.6 * 6.0).max(f64::from(metres))
 }
 
 fn ahead_of(from: Geo, course: f64, metres: f64) -> Geo {
@@ -622,7 +623,7 @@ impl State {
             self.road = fix.road.clone();
             self.checked.retain(|_, v| matches!(v.way, Way::On(_)));
         }
-        let within = warn_distance(self.settings.reach);
+        let within = f64::from(self.settings.coming_m);
         let spots = self.spots.clone();
         let mut ahead: Vec<Warning> = Vec::new();
         for spot in spots {
@@ -647,7 +648,8 @@ impl State {
         }
         // A camera for the others must not stand in the way of a thing that concerns this driver.
         let camera_across = |w: &Warning| w.other_side && category_of(w.spot.kind.clone()) == Category::Camera;
-        let near = near(fix.speed);
+        // Each stage is within the one before it.
+        let near = near(fix.speed, self.settings.near_m).min(within);
         let rank = |w: &Warning| (w.distance > near, camera_across(w));
         ahead.sort_by(|a, b| rank(a).cmp(&rank(b)).then(a.distance.total_cmp(&b.distance)));
 
@@ -682,8 +684,8 @@ impl State {
             let same = |s: &Spoken| s.sort == sort || across && s.sort == format!("{:?}", Category::Camera);
             let spoken = self.spoken.iter_mut().find(|s| same(s) && distance(s.at, warning.spot.at) <= SAME_METRES);
             if let Some(spoken) = spoken {
-                let twice = matches!(category, Category::Camera | Category::Police) && !warning.other_side && !warning.uncertain;
-                if twice && !spoken.closed && warning.distance <= close(fix.speed) {
+                // Not where it is not sure that it is on the way at all.
+                if !warning.uncertain && !spoken.closed && warning.distance <= close(fix.speed, self.settings.close_m).min(near) {
                     spoken.closed = true;
                     if fix.time_ms.saturating_sub(spoken.time_ms) >= CLOSE_AFTER_MS {
                         out.close = Some(warning.clone());
@@ -983,8 +985,10 @@ mod tests {
         assert!(go(&engine(camera("camera", -25.0, 180.0)), 100.0, 0).coming.is_none());
         let alerts = both_ways(camera("camera", -25.0, 180.0));
         assert!(go(&alerts, 100.0, 0).announce.unwrap().other_side);
-        // And no second sound for it.
-        assert!([200.0, 310.0, 400.0].iter().zip(1..).all(|(north, i)| go(&alerts, *north, i * 10).close.is_none()));
+        // A second sound for it too, once, when close.
+        let closes: Vec<bool> =
+            [200.0, 310.0, 400.0].iter().zip(1..).map(|(north, i)| go(&alerts, *north, i * 10).close.is_some()).collect();
+        assert_eq!(closes, [false, true, false]);
         // One's own is not taken for one, round a bend either; a red light, a crossing road and a road alongside stay out.
         assert!(!go(&both_ways(camera("camera", 0.0, 0.0)), 100.0, 0).announce.unwrap().other_side);
         let round = vec![at(0.0, 0.0), at(300.0, 0.0), at(300.0, 50.0), at(0.0, 50.0)];
@@ -1022,7 +1026,7 @@ mod tests {
     }
 
     #[test]
-    fn cameras_and_police_sound_once_more_when_close() {
+    fn things_sound_once_more_when_close() {
         // Which of the given distances from the thing, five seconds or so apart, make the second sound.
         let closes = |kind: &str, facing: Option<f64>, speed, every: u64, away: &[f64]| -> Vec<f64> {
             let alerts = engine(vec![spot("a", kind, at(900.0, 0.0), facing)]);
@@ -1036,10 +1040,21 @@ mod tests {
         assert_eq!(closes("police", None, 50, 6, &drive), [190.0]);
         // Six seconds at 130 km/h are 217 metres.
         assert_eq!(closes("camera", None, 130, 6, &drive), [210.0]);
-        assert!(closes("pothole", None, 50, 6, &drive).is_empty());
-        assert!(closes("police", Some(180.0), 50, 6, &drive).is_empty());
+        assert_eq!(closes("pothole", None, 50, 6, &drive), [190.0]);
+        // Police facing the other way are told of, so they sound again too.
+        assert_eq!(closes("police", Some(180.0), 50, 6, &drive), [190.0]);
         // First told of when already close: once is enough, also later on.
         assert!(closes("camera", None, 50, 1, &[220.0, 190.0, 150.0, 120.0, 100.0, 80.0, 60.0, 40.0]).is_empty());
+    }
+
+    #[test]
+    fn a_camera_for_the_other_way_sounds_again_when_asked_for() {
+        let alerts = engine(vec![spot("a", "camera", at(900.0, 0.0), Some(180.0))]);
+        alerts.set_settings(AlertSettings { cameras_both: true, ..AlertSettings::default() });
+        let go = |metres: f64, t| alerts.on_fix(fix(at(900.0 - metres, 0.0), t, Some(route())));
+        assert!(go(480.0, 0).announce.unwrap().other_side);
+        assert!(go(300.0, 6).close.is_none());
+        assert!(go(190.0, 12).close.is_some());
     }
 
     #[test]
@@ -1067,19 +1082,30 @@ mod tests {
     }
 
     #[test]
-    fn reach_scales_the_distance() {
+    fn how_far_off_it_is_shown_is_chosen() {
         // 1.5 km along the route, round its corner.
         let alerts = engine(vec![spot("a", "crash", at(1_000.0, 500.0), None)]);
-        let go = |reach| {
-            alerts.set_settings(AlertSettings { reach, ..AlertSettings::default() });
+        let go = |coming_m| {
+            alerts.set_settings(AlertSettings { coming_m, ..AlertSettings::default() });
             let out = alerts.on_fix(Fix { speed: Some(30), ..fix(at(0.0, 0.0), 0, Some(route())) });
             // So far off it is shown, not warned of or said.
             assert!(out.warning.is_none() && out.announce.is_none());
             out.coming.is_some()
         };
-        assert!(go(Reach::Normal));
-        assert!(go(Reach::Long));
-        assert!(!go(Reach::Short));
+        assert!(go(2_000));
+        assert!(go(3_000));
+        assert!(!go(1_000));
+    }
+
+    #[test]
+    fn how_far_off_it_is_said_is_chosen() {
+        let alerts = engine(vec![spot("a", "crash", at(800.0, 0.0), None)]);
+        let go = |near_m| {
+            alerts.set_settings(AlertSettings { near_m, ..AlertSettings::default() });
+            alerts.on_fix(fix(at(0.0, 0.0), 0, Some(route()))).warning.is_some()
+        };
+        assert!(!go(500));
+        assert!(go(1_000));
     }
 
     #[test]

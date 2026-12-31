@@ -23,7 +23,7 @@ private fun Rows.says(label: Int, text: Int, icon: Int) =
 /** A server the app talks to, and the path it answers its operator's address on. */
 private data class Operator(val label: Int, val address: String, val path: String)
 
-private val mailAddress = Regex("[^\\s<>()\\[\\],;:\"@]+@[^\\s<>()\\[\\],;:\"@]+\\.[^\\s<>()\\[\\],;:\"@]+")
+internal val mailAddress = Regex("[^\\s<>()\\[\\],;:\"@]+@[^\\s<>()\\[\\],;:\"@]+\\.[^\\s<>()\\[\\],;:\"@]+")
 
 private fun hostOf(address: String) = Uri.parse(address.substringBefore('#')).host ?: address
 

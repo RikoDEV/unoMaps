@@ -7,6 +7,8 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY core core
 COPY server server
+ARG UNOMAPS_VERSION=
+ENV UNOMAPS_VERSION=$UNOMAPS_VERSION
 RUN cargo build --release --locked -p unomaps-node -p unomaps-issuer -p unomaps-relay -p unomaps-importer
 
 FROM debian:bookworm-slim

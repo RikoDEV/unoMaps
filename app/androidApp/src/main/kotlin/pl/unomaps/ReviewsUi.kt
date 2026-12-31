@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import android.net.Uri
@@ -56,7 +57,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.util.Locale
 
 private const val ABOUT = "https://mangrove.reviews"
 
@@ -103,7 +103,7 @@ private fun StarPicker(chosen: Int, onPick: (Int) -> Unit) {
 @Composable
 fun ScoreLine(score: Score, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("%.1f".format(Locale.getDefault(), score.mean), style = MaterialTheme.typography.bodyMedium)
+        Text("%.1f".format(LocalConfiguration.current.locales[0], score.mean), style = MaterialTheme.typography.bodyMedium)
         Stars(score.mean, 16.dp)
         Text("(${score.count})", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -116,7 +116,7 @@ private fun Summary(score: Score, reviews: List<Review>) {
     val most = (1..5).maxOf { n -> reviews.count { it.stars == n } }.coerceAtLeast(1)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("%.1f".format(Locale.getDefault(), score.mean), style = MaterialTheme.typography.displayMediumEmphasized)
+            Text("%.1f".format(LocalConfiguration.current.locales[0], score.mean), style = MaterialTheme.typography.displayMediumEmphasized)
             Stars(score.mean, 18.dp)
             Text(
                 pluralStringResource(R.plurals.review_count, score.count, score.count),

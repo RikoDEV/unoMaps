@@ -15,8 +15,8 @@ data class Box(val south: Double, val west: Double, val north: Double, val east:
 /** The most detailed zoom the map tiles go to; closer ones are drawn from these. */
 const val OFFLINE_ZOOM = 14
 
-/** The biggest area one download may be, about two voivodeships. */
-const val OFFLINE_TILES = 40_000
+/** The biggest area one download may be: the largest voivodeship, with some to spare. */
+const val OFFLINE_TILES = 50_000
 
 /** How many map tiles a box takes, from the whole world down to streets. */
 fun tileCount(box: Box): Long = (0..OFFLINE_ZOOM).sumOf { zoom ->
@@ -41,11 +41,17 @@ data class Region(
     val tiles: List<String> = emptyList(),
     /** Its lists of places, likewise. */
     val places: List<String> = emptyList(),
+    /** What of `bytes` is the map, which the map library keeps apart. */
+    val mapBytes: Long = 0,
+    /** Stopped by the driver until they say to go on. */
+    val paused: Boolean = false,
+    /** The area this one takes the place of once it is whole. */
+    val replaces: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name)
         .put("box", JSONArray(listOf(box.south, box.west, box.north, box.east)))
         .put("cells", JSONArray(cells)).put("saved", saved).put("bytes", bytes).put("tiles", JSONArray(tiles))
-        .put("places", JSONArray(places))
+        .put("places", JSONArray(places)).put("mapBytes", mapBytes).put("paused", paused).putOpt("replaces", replaces)
 
     companion object {
         fun of(o: JSONObject): Region {
@@ -59,6 +65,7 @@ data class Region(
                 List(cells.length(), cells::getString), o.optLong("saved"), o.optLong("bytes"),
                 List(tiles.length(), tiles::getString),
                 List(places.length(), places::getString),
+                o.optLong("mapBytes"), o.optBoolean("paused"), o.optString("replaces").ifEmpty { null },
             )
         }
     }
@@ -125,6 +132,9 @@ class OfflineStore(private val dir: File) {
     }
 
     fun size(id: String): Long = folder(id).listFiles().orEmpty().sumOf { it.length() }
+
+    /** Everything kept here, the shared files once. */
+    fun size(): Long = dir.walk().filter { it.isFile }.sumOf { it.length() }
 
     /** The kept answers about any of these cells, and the cells they answer for. */
     private fun answers(kept: Kept, cells: Collection<String>): Pair<List<String>, Set<String>> {

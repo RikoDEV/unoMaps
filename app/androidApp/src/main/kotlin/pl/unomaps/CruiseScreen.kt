@@ -83,7 +83,7 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
         else scope.launch { map.animateCamera(CameraUpdate(zoom = map.cameraPosition.zoom + by)) }
     }
     val shown = rememberGlide(
-        map, here?.lat, here?.lon, here?.bearing, following, inPictureInPicture, mapHeight, landscape,
+        map, here?.lat, here?.lon, here?.bearing, (navigator.speed ?: 0) / 3.6, following, inPictureInPicture, mapHeight, landscape,
         zoom = if (inPictureInPicture) 0.0 else zoom, shown = pose, held = mapHeld(),
     )
     DisposableEffect(navigator.keepScreenOn) {
@@ -178,14 +178,14 @@ fun CruiseScreen(navigator: Navigator, model: MapViewModel, dark: Boolean, inPic
             Notice(navigator.watcher)
             DriveLine(
                 navigator,
-                navigator.roadName?.takeIf { !navigator.vague } ?: stringResource(
-                    when {
-                        !rememberLocationOn() -> R.string.location_off
-                        navigator.vague -> R.string.gps_vague
-                        here == null -> R.string.waiting_for_gps
-                        else -> R.string.drive_mode
-                    },
-                ),
+                // As in navigation, the road's name or number; a road that goes by none leaves the place empty. Only
+                // what keeps the car from being found is said instead.
+                when {
+                    !rememberLocationOn() -> stringResource(R.string.location_off)
+                    navigator.vague -> stringResource(R.string.gps_vague)
+                    here == null -> stringResource(R.string.waiting_for_gps)
+                    else -> navigator.roadName
+                },
                 onZoom = zoomBy,
             )
         }

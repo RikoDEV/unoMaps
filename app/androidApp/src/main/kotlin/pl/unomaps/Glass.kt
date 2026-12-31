@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -118,6 +119,7 @@ private fun glassy() = Appearance.glass && !Rider.on
  * Lets any pane in `content` be of glass while it lies over the map: one copy of the map serves them all. Of the map
  * only, since a picture of the window would have the panes themselves in it.
  */
+@SuppressLint("ThreadConstraint") // The blurring is sent off the main thread; what lint points at only measures.
 @Composable
 fun GlassOverMap(content: @Composable () -> Unit) {
     val activity = LocalActivity.current
