@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpSize
+import kotlin.math.abs
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.image
 import org.maplibre.compose.expressions.dsl.interpolate
@@ -51,7 +52,26 @@ data class Pose(val lat: Double, val lon: Double, val bearing: Double) {
         val turn = ((to.bearing - bearing) % 360 + 540) % 360 - 180
         return Pose(lat + (to.lat - lat) * t, lon + (to.lon - lon) * t, (bearing + turn * t + 360) % 360)
     }
+
+    /** Too near `other` for the eye to tell: some two centimetres and a twentieth of a degree. */
+    fun looksLike(other: Pose) = abs(lat - other.lat) < 2e-7 && abs(lon - other.lon) < 3e-7 &&
+        abs(((other.bearing - bearing) % 360 + 540) % 360 - 180) < 0.05
 }
+
+/** What was last heard of the car: where, which way, and how fast in metres a second. */
+data class CarNews(val lat: Double, val lon: Double, val bearing: Double?, val speed: Double) {
+    /**
+     * Whether this says nothing new after `before`: a car that stands has a position that wanders, and drawing the map
+     * after it would cost the battery for nothing.
+     */
+    fun wanders(before: CarNews) = speed <= STANDS && before.speed <= STANDS && bearing == before.bearing &&
+        distanceMetres(Point(before.lat, before.lon), Point(lat, lon)) < WANDER_METRES
+}
+
+/** No faster than this, in metres a second, a car counts as standing: [Motion] does not carry it on either. */
+private const val STANDS = 1.0
+
+private const val WANDER_METRES = 3.0
 
 /**
  * The place `metres` further along the line from where `at` is on it, and the direction of travel there; null if `at`
@@ -119,7 +139,7 @@ fun rememberGlide(
 ): State<Pose?> {
     val density = LocalDensity.current
     val motion = remember { Motion() }
-    var fixed by remember { mutableStateOf<List<Any?>?>(null) }
+    var fixed by remember { mutableStateOf<CarNews?>(null) }
     val usual = if (small) 15.0 else 17.3
     // Eased on its own: a tap on the zoom must not restart the car's way to its next position.
     val zoomed = remember { Animatable(zoom.toFloat()) }
@@ -136,8 +156,8 @@ fun rememberGlide(
             return@LaunchedEffect
         }
         // Only news of the car itself: a restart for the screen's sake must not set the car back.
-        val news = listOf(lat, lon, bearing, speed)
-        if (news != fixed) {
+        val news = CarNews(lat, lon, bearing, speed)
+        if (fixed?.let { news == it || news.wanders(it) } != true) {
             fixed = news
             val pose = Pose(lat, lon, bearing ?: shown.value?.bearing ?: 0.0)
             motion.fix(pose, speed, along(), SystemClock.elapsedRealtime())
@@ -148,11 +168,19 @@ fun rememberGlide(
         // counts.
         val share = if (small) 0.48f else if (landscape) 0.3f else 0.34f
         val top = with(density) { (mapHeight * share).toDp() }
+        // What was drawn last, and when. A car that stands still must not have the map drawn again every frame.
+        var drawn: Pose? = null
+        var drawnAt = 0L
         while (true) {
             val now = SystemClock.elapsedRealtime()
             val pose = motion.at(now) ?: break
-            shown.value = pose
-            if (follow && !held()) {
+            val due = drawn == null || now - drawnAt >= AGAIN_MS || !pose.looksLike(drawn)
+            if (due) {
+                drawn = pose
+                drawnAt = now
+                shown.value = pose
+            }
+            if (due && follow && !held()) {
                 map.setCameraPosition(
                     CameraPosition(
                         center = Position(longitude = pose.lon, latitude = pose.lat),
@@ -205,6 +233,9 @@ fun outlasting(follow: Boolean): Boolean {
     }
     return follow || still
 }
+
+/** A car that looks no different is still put in place this often, should something else have moved the map. */
+private const val AGAIN_MS = 500L
 
 /** The map needs this long to take in a new layer and to fade its picture in. */
 private const val OUTLAST_MS = 500L

@@ -31,4 +31,22 @@ class FollowTest {
         assertNull(ahead(line, at(50.0, 60.0), 10.0))
         assertNull(ahead(emptyList(), at(0.0, 0.0), 10.0))
     }
+
+    @Test
+    fun onlyAStandingCarsWanderIsIgnored() {
+        fun told(point: Point, speed: Double, bearing: Double? = 0.0) = CarNews(point.lat, point.lon, bearing, speed)
+        val before = told(at(0.0, 0.0), 0.0)
+        assert(told(at(2.0, 0.0), 0.5).wanders(before))
+        assert(!told(at(4.0, 0.0), 0.0).wanders(before))
+        assert(!told(at(2.0, 0.0), 3.0).wanders(before))
+        assert(!told(at(2.0, 0.0), 0.0, bearing = 90.0).wanders(before))
+    }
+
+    @Test
+    fun aCarThatStandsLooksTheSameAndOneThatCreepsDoesNot() {
+        val car = Pose(52.0, 21.0, 359.99)
+        assert(car.looksLike(Pose(52.0000001, 21.0000001, 0.01)))
+        assert(!car.looksLike(Pose(52.000001, 21.0, 359.99)))
+        assert(!car.looksLike(Pose(52.0, 21.0, 0.2)))
+    }
 }

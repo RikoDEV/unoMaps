@@ -2,6 +2,12 @@ package pl.unomaps
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import androidx.compose.ui.platform.LocalContext
+import android.os.PowerManager
+import android.content.IntentFilter
+import android.content.Intent
+import android.content.Context
+import android.content.BroadcastReceiver
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
@@ -113,7 +119,26 @@ fun GlassMenu(
 }
 
 /** Whether panes let through what is under them: as the user chose, and never in the high contrast of a motorcycle. */
-private fun glassy() = Appearance.glass && !Rider.on
+private fun glassy() = Appearance.glass && !Rider.on && !saving
+
+/** Whether Android is saving the battery. */
+private var saving by mutableStateOf(false)
+
+@Composable
+private fun WatchSaver() {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val power = context.getSystemService(PowerManager::class.java)
+        val heard = object : BroadcastReceiver() {
+            override fun onReceive(at: Context, intent: Intent) {
+                saving = power.isPowerSaveMode
+            }
+        }
+        context.registerReceiver(heard, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+        saving = power.isPowerSaveMode
+        onDispose { context.unregisterReceiver(heard) }
+    }
+}
 
 /**
  * Lets any pane in `content` be of glass while it lies over the map: one copy of the map serves them all. Of the map
@@ -125,10 +150,13 @@ fun GlassOverMap(content: @Composable () -> Unit) {
     val activity = LocalActivity.current
     val owner = LocalLifecycleOwner.current
     val backdrop = remember { Backdrop() }
+    WatchSaver()
     if (activity != null && glassy()) LaunchedEffect(activity, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var last: Bitmap? = null
             var was = Rect()
+            // The bitmap the next copy goes into: one serves until a picture differs from the last.
+            var spare: Bitmap? = null
             while (true) {
                 val map = activity.window.decorView.surface()
                 val under = Rect()
@@ -144,12 +172,15 @@ fun GlassOverMap(content: @Composable () -> Unit) {
                     // With what the blur reaches around them.
                     val area = Rect(under).apply { offset(-corner[0], -corner[1]); inset(-REACH, -REACH) }
                     if (area.intersect(0, 0, map.width, map.height) && area.width() >= SMALLER && area.height() >= SMALLER) {
-                        val taken = Bitmap.createBitmap(
-                            area.width() / SMALLER, area.height() / SMALLER, Bitmap.Config.ARGB_8888,
-                        )
+                        val wide = area.width() / SMALLER
+                        val high = area.height() / SMALLER
+                        val taken = spare?.takeIf { it.width == wide && it.height == high }
+                            ?: Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888)
+                        spare = taken
                         // A map that stands still costs no blurring and no drawing.
                         val copied = copied { PixelCopy.request(map, area, taken, it, main) }
                         if (copied && (area != was || last?.sameAs(taken) != true)) {
+                            spare = last
                             last = taken
                             was = area
                             val picture = withContext(Dispatchers.Default) { taken.blurred() }.asImageBitmap()
