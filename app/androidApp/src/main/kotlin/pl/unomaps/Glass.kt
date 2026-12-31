@@ -287,7 +287,7 @@ private suspend fun copied(request: (PixelCopy.OnPixelCopyFinishedListener) -> U
         }
     }
 
-private fun View.surface(): SurfaceView? = when {
+internal fun View.surface(): SurfaceView? = when {
     !isShown -> null
     this is SurfaceView -> takeIf { it.holder.surface?.isValid == true }
     this is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).surface() }

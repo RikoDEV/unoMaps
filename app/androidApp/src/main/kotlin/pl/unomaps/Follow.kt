@@ -2,7 +2,10 @@ package pl.unomaps
 
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.derivedStateOf
+import android.os.Build
 import android.os.SystemClock
+import android.view.Surface
+import android.view.SurfaceView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -24,6 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpSize
 import kotlin.math.abs
@@ -138,6 +142,7 @@ fun rememberGlide(
     along: () -> List<Point> = { emptyList() },
 ): State<Pose?> {
     val density = LocalDensity.current
+    val view = LocalView.current
     val motion = remember { Motion() }
     var fixed by remember { mutableStateOf<CarNews?>(null) }
     val usual = if (small) 15.0 else 17.3
@@ -171,33 +176,53 @@ fun rememberGlide(
         // What was drawn last, and when. A car that stands still must not have the map drawn again every frame.
         var drawn: Pose? = null
         var drawnAt = 0L
-        while (true) {
-            val now = SystemClock.elapsedRealtime()
-            val pose = motion.at(now) ?: break
-            val due = drawn == null || now - drawnAt >= AGAIN_MS || !pose.looksLike(drawn)
-            if (due) {
-                drawn = pose
-                drawnAt = now
-                shown.value = pose
-            }
-            if (due && follow && !held()) {
-                map.setCameraPosition(
-                    CameraPosition(
-                        center = Position(longitude = pose.lon, latitude = pose.lat),
-                        zoom = usual + zoomed.value,
-                        bearing = pose.bearing,
-                        pitch = if (small) 0.0 else 55.0,
-                        padding = DpPadding(
-                            left = insets.left, top = top + insets.top, right = insets.right, bottom = insets.bottom,
+        // Frames are stamped by a clock that stops while the phone sleeps: this is how far it lags the one used here.
+        val lag = since - System.nanoTime() / 1_000_000
+        var now = since
+        // A car on the move is worth the screen's fastest; a standing one is not, and lets the screen slow down.
+        val surface = view.rootView.surface()
+        try {
+            surface?.askForFastest(speed > STANDS)
+            while (true) {
+                val pose = motion.at(now) ?: break
+                val due = drawn == null || now - drawnAt >= AGAIN_MS || !pose.looksLike(drawn)
+                if (due) {
+                    drawn = pose
+                    drawnAt = now
+                    shown.value = pose
+                }
+                if (due && follow && !held()) {
+                    map.setCameraPosition(
+                        CameraPosition(
+                            center = Position(longitude = pose.lon, latitude = pose.lat),
+                            zoom = usual + zoomed.value,
+                            bearing = pose.bearing,
+                            pitch = if (small) 0.0 else 55.0,
+                            padding = DpPadding(
+                                left = insets.left, top = top + insets.top, right = insets.right, bottom = insets.bottom,
+                            ),
                         ),
-                    ),
-                )
+                    )
+                }
+                if (now - since >= SETTLED_MS) break
+                // The frame's own time, not the moment this is run: at 120 Hz the difference shows as an uneven pace.
+                now = withFrameNanos { it } / 1_000_000 + lag
             }
-            if (now - since >= SETTLED_MS) break
-            withFrameNanos {}
+        } finally {
+            surface?.askForFastest(false)
         }
     }
     return shown
+}
+
+/**
+ * On a screen that can do more than sixty frames a second, asks for them for the map, which Android may otherwise hold
+ * at sixty; or, with `wanted` false, takes the asking back and leaves the rate to Android.
+ */
+private fun SurfaceView.askForFastest(wanted: Boolean) {
+    if (Build.VERSION.SDK_INT < 30 || !holder.surface.isValid) return
+    val fastest = display?.supportedModes?.maxOf { it.refreshRate } ?: return
+    if (fastest > 61f) holder.surface.setFrameRate(if (wanted) fastest else 0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
 }
 
 /**
