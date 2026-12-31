@@ -10,8 +10,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -20,21 +18,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,7 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.TextStyle
 import java.util.Locale
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -51,37 +40,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalConfiguration
 
 fun Context.open(action: String, uri: Uri? = null) {
     try {
         startActivity(Intent(action, uri))
     } catch (_: ActivityNotFoundException) {
         // No dialler or browser on this device.
-    }
-}
-
-@Composable
-fun PlaceList(
-    places: List<Place>, from: Point?, onClick: (Place) -> Unit,
-    /** In place of the distance as the crow flies, where something else says more. */
-    far: ((Place) -> String)? = null,
-    look: (Place) -> PlaceLook = { lookOf(it.kind) },
-    footer: (@Composable () -> Unit)? = null,
-) {
-    LazyColumn {
-        items(places) { place ->
-            val distance = far?.invoke(place) ?: from?.let { formatDistance(distanceMetres(it, place.point)) }
-            ListItem(
-                headlineContent = { Text(place.name) },
-                leadingContent = { PlaceBadge(look(place)) },
-                supportingContent = place.detail.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
-                trailingContent = distance?.let { { Text(it) } },
-                modifier = Modifier.clickable { onClick(place) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
-        }
-        footer?.let { item { it() } }
     }
 }
 

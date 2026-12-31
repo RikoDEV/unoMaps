@@ -6,7 +6,6 @@
 use std::sync::RwLock;
 use std::collections::HashSet;
 
-use sha2::{Digest, Sha256};
 use x509_parser::prelude::*;
 
 /// Google's published roots (https://android.googleapis.com/attestation/root).
@@ -197,10 +196,6 @@ fn parse(extension: &[u8]) -> Option<Attested> {
     let package = values(package.first()?.1)?.first()?.1.to_vec();
     let digests = values(application.get(1)?.1)?.into_iter().map(|v| v.1.to_vec()).collect();
     Some(Attested { security_level, challenge, locked, verified, package, digests })
-}
-
-pub fn hex_digest(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[cfg(test)]

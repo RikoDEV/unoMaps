@@ -35,11 +35,8 @@
     <string name="dropped_pin">Zaznaczony punkt</string>
     <string name="recent">Ostatnie</string>
     <string name="forget_recent">Wyczyść historię wyszukiwania</string>
-    <string name="distance_away">%1$s w linii prostej</string>
-    <string name="open_always">Czynne całą dobę</string>
     <string name="open_now">Teraz otwarte</string>
     <string name="closed_now">Teraz zamknięte</string>
-    <string name="hours">Godziny: %1$s</string>
     <string name="call">Zadzwoń</string>
     <string name="website">Strona</string>
     <string name="save">Zapisz</string>
@@ -51,10 +48,8 @@
     <string name="stop_navigation">Zakończ</string>
     <string name="mute">Wycisz</string>
     <string name="unmute">Włącz dźwięk</string>
-    <string name="arrival_at">Przyjazd %1$s</string>
     <string name="rerouting">Wyznaczam nową trasę…</string>
     <string name="arrived">Jesteś na miejscu</string>
-    <string name="roundabout">Rondo</string>
     <string name="navigating">Nawigacja trwa</string>
     <string name="no_route">Nie znaleziono trasy</string>
     <string name="no_internet">Brak internetu</string>
@@ -99,7 +94,6 @@
     <string name="car_channel">Samochód</string>
     <string name="car_connected">Połączono z autem</string>
     <string name="car_open">Dotknij, aby włączyć tryb jazdy</string>
-    <string name="warnings_button">Ostrzeżenia</string>
     <string name="exit_number">Zjazd %1$s</string>
     <string name="other_routes">Inne trasy</string>
     <string name="fastest">Najszybsza</string>

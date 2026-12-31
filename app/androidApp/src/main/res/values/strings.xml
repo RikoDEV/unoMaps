@@ -35,11 +35,8 @@
     <string name="dropped_pin">Dropped pin</string>
     <string name="recent">Recent</string>
     <string name="forget_recent">Clear search history</string>
-    <string name="distance_away">%1$s away, in a straight line</string>
-    <string name="open_always">Open 24/7</string>
     <string name="open_now">Open now</string>
     <string name="closed_now">Closed now</string>
-    <string name="hours">Hours: %1$s</string>
     <string name="call">Call</string>
     <string name="website">Website</string>
     <string name="save">Save</string>
@@ -51,10 +48,8 @@
     <string name="stop_navigation">Exit</string>
     <string name="mute">Mute</string>
     <string name="unmute">Unmute</string>
-    <string name="arrival_at">Arrival %1$s</string>
     <string name="rerouting">Finding a new route…</string>
     <string name="arrived">You have arrived</string>
-    <string name="roundabout">Roundabout</string>
     <string name="navigating">Navigating</string>
     <string name="no_route">No route found</string>
     <string name="no_internet">No internet</string>
@@ -99,7 +94,6 @@
     <string name="car_channel">Car</string>
     <string name="car_connected">Car connected</string>
     <string name="car_open">Tap to start driving mode</string>
-    <string name="warnings_button">Warnings</string>
     <string name="exit_number">Exit %1$s</string>
     <string name="other_routes">Other routes</string>
     <string name="fastest">Fastest</string>
