@@ -107,10 +107,10 @@ fun LaneBar(lanes: List<Lane>, arrow: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** The next turn: arrow over distance on the left, where it leads on the right. */
+/** The next turn: its picture over distance on the left, where it leads on the right. */
 @Composable
 fun TurnBanner(
-    angle: Float,
+    junction: Junction,
     distance: String,
     road: String,
     note: String?,
@@ -128,7 +128,7 @@ fun TurnBanner(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(Modifier.widthIn(min = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TurnArrow(angle, Color.White, 28.dp)
+                    JunctionIcon(junction, Color.White, 40.dp)
                     Text(distance, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f)) {

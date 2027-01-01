@@ -176,6 +176,7 @@ fun RouteContent(
     val path = remember(current) { current.map { Point(it.lat, it.lng) } }
     val seen = if (navigator.driving) navigator.routeWatch.drive else navigator.routeWatch.offered[navigator.preview]
     RouteTraffic("route", path, seen?.parts.orEmpty(), if (choosing) 7.dp else 12.dp)
+    if (navigator.driving && !choosing) TurnMarkLayers(navigator.state.tripState as? TripState.Navigating)
     val posts = rememberGeoJsonSource(
         remember(lights, choosing, small) {
             GeoJsonData.JsonString(
@@ -417,7 +418,7 @@ fun NavigationScreen(navigator: Navigator, dark: Boolean, inPictureInPicture: Bo
                     val exitNumber = trip.remainingSteps.getOrNull(1)?.roundaboutExitNumber?.toInt()
                     TurnBanner(
                         modifier = Modifier.weight(1f),
-                        angle = turnAngle(next.maneuverModifier?.name),
+                        junction = junction(next),
                         distance = formatDistance(trip.progress.distanceToNextManeuver),
                         // The library's last instruction is the arrival sentence, shown long before arriving.
                         road = if (next.maneuverType != ManeuverType.ARRIVE) next.text
@@ -920,7 +921,7 @@ private fun SmallGuidance(navigator: Navigator, trip: TripState.Navigating?, lan
             Surface(Modifier.fillMaxWidth(), color = Banner, contentColor = Color.White) {
                 Column {
                     Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TurnArrow(turnAngle(next.maneuverModifier?.name), Color.White, 24.dp)
+                        JunctionIcon(junction(next), Color.White, 32.dp)
                         Text(
                             formatDistance(trip.progress.distanceToNextManeuver),
                             Modifier.padding(start = 6.dp),

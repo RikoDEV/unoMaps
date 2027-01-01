@@ -96,12 +96,8 @@ private fun Canvas.arrow(left: Float, size: Float, angle: Float, colour: Int) {
 
 private fun icon(bitmap: Bitmap) = CarIcon.Builder(IconCompat.createWithBitmap(bitmap)).build()
 
-/** The turn arrow of the phone's banner, for the car's. */
-fun turnIcon(angle: Float): CarIcon {
-    val bitmap = createBitmap(128, 128)
-    Canvas(bitmap).arrow(0f, 128f, angle, Color.WHITE)
-    return icon(bitmap)
-}
+/** The picture of the phone's banner, for the car's. */
+fun turnIcon(junction: Junction): CarIcon = icon(junctionBitmap(junction, 128, Color.WHITE))
 
 /** The lanes side by side, the ones to take in white and the rest dim. */
 fun lanesIcon(lanes: List<Lane>): CarIcon {

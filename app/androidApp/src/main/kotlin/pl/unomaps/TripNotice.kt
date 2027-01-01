@@ -2,19 +2,12 @@ package pl.unomaps
 
 import android.app.Notification
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
 import android.text.format.DateFormat
 import androidx.car.app.notification.CarAppExtender
 import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.stadiamaps.ferrostar.core.service.ForegroundNotificationBuilder
 import java.util.Date
-import kotlin.math.cos
-import kotlin.math.sin
-import uniffi.ferrostar.ManeuverType
 import uniffi.ferrostar.TripState
 
 /** Where the trip stands, in whole metres from where it began. */
@@ -119,8 +112,7 @@ class TripNotice(context: Context, private val journey: (TripState.Navigating) -
         )
         away?.let(builder::setShortCriticalText)
         next?.let {
-            val angle = if (it.maneuverType == ManeuverType.ARRIVE) 0f else turnAngle(it.maneuverModifier?.name)
-            builder.setLargeIcon(arrow(angle))
+            builder.setLargeIcon(junctionBitmap(junction(it), 128, ROAD))
         }
         drive?.let { builder.setStyle(style(it)) }
         return builder.build()
@@ -149,32 +141,5 @@ class TripNotice(context: Context, private val journey: (TripState.Navigating) -
             .setProgress(journey.gone.coerceIn(0, journey.total))
             .setProgressTrackerIcon(IconCompat.createWithResource(context, car))
             .setProgressEndIcon(IconCompat.createWithResource(context, R.drawable.ic_n_flag))
-    }
-
-    /** The banner's arrow, drawn the same way: a road from below that bends by `angle` in the middle. */
-    private fun arrow(angle: Float): Bitmap {
-        val s = 128f
-        val image = Bitmap.createBitmap(s.toInt(), s.toInt(), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(image)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ROAD
-            strokeWidth = s * 0.14f
-            strokeCap = Paint.Cap.ROUND
-        }
-        val radians = Math.toRadians(angle.toDouble())
-        val x = sin(radians).toFloat()
-        val y = -cos(radians).toFloat()
-        val middle = s / 2 to s * 0.55f
-        val neck = middle.first + x * s * 0.2f to middle.second + y * s * 0.2f
-        canvas.drawLine(s / 2, s * 0.91f, middle.first, middle.second, paint)
-        canvas.drawLine(middle.first, middle.second, neck.first, neck.second, paint)
-        val head = Path().apply {
-            moveTo(middle.first + x * s * 0.45f, middle.second + y * s * 0.45f)
-            lineTo(neck.first + y * s * 0.2f, neck.second - x * s * 0.2f)
-            lineTo(neck.first - y * s * 0.2f, neck.second + x * s * 0.2f)
-            close()
-        }
-        canvas.drawPath(head, paint)
-        return image
     }
 }

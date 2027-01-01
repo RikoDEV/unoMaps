@@ -95,7 +95,7 @@ fun estimate(metres: Double, seconds: Double): TravelEstimate = TravelEstimate.B
 
 private fun maneuver(next: VisualInstructionContent, exit: Int?): Maneuver {
     val type = maneuverType(next.maneuverType, next.maneuverModifier, exit)
-    val maneuver = Maneuver.Builder(type).setIcon(turnIcon(turnAngle(next.maneuverModifier?.name)))
+    val maneuver = Maneuver.Builder(type).setIcon(turnIcon(junction(next)))
     if (type == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW) exit?.let(maneuver::setRoundaboutExitNumber)
     return maneuver.build()
 }
