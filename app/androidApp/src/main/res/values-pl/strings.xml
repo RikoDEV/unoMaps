@@ -875,4 +875,139 @@
     <string name="size_large">Duże</string>
     <string name="size_largest">Największe</string>
     <string name="words_numbers">rozmiar domów adresy adresowe tekst większe</string>
+
+    <!-- Said after the router's own sentence: one, two or three lanes. -->
+    <string-array name="lanes_left">
+        <item>Zajmij lewy pas.</item>
+        <item>Zajmij dwa lewe pasy.</item>
+        <item>Zajmij trzy lewe pasy.</item>
+    </string-array>
+    <string-array name="lanes_middle">
+        <item>Zajmij środkowy pas.</item>
+        <item>Zajmij dwa środkowe pasy.</item>
+        <item>Zajmij trzy środkowe pasy.</item>
+    </string-array>
+    <string-array name="lanes_right">
+        <item>Zajmij prawy pas.</item>
+        <item>Zajmij dwa prawe pasy.</item>
+        <item>Zajmij trzy prawe pasy.</item>
+    </string-array>
+
+    <!-- The language asked of the router, and the words of its sentences that the app looks for to put a
+         roundabout's exit number right: they must be the router's own. -->
+    <string name="router_language">pl-PL</string>
+    <string name="router_exit_phrase">%s zjazdu</string>
+    <string name="router_then">Następnie</string>
+    <string-array name="router_ordinals">
+        <item>pierwszego</item>
+        <item>drugiego</item>
+        <item>trzeciego</item>
+        <item>czwartego</item>
+        <item>piątego</item>
+        <item>szóstego</item>
+        <item>siódmego</item>
+        <item>ósmego</item>
+        <item>dziewiątego</item>
+        <item>dziesiątego</item>
+    </string-array>
+
+    <!-- What is typed to look for a kind of place. The first is shown; all are recognised. -->
+    <string-array name="place_sushi">
+        <item>sushi</item>
+    </string-array>
+    <string-array name="place_pizza">
+        <item>pizza</item>
+        <item>pizzeria</item>
+    </string-array>
+    <string-array name="place_kebab">
+        <item>kebab</item>
+    </string-array>
+    <string-array name="place_burger">
+        <item>burgery</item>
+    </string-array>
+    <string-array name="place_ramen">
+        <item>ramen</item>
+    </string-array>
+    <string-array name="place_chinese">
+        <item>chińska</item>
+    </string-array>
+    <string-array name="place_italian">
+        <item>włoska</item>
+    </string-array>
+    <string-array name="place_indian">
+        <item>indyjska</item>
+    </string-array>
+    <string-array name="place_thai">
+        <item>tajska</item>
+    </string-array>
+    <string-array name="place_vietnamese">
+        <item>wietnamska</item>
+    </string-array>
+    <string-array name="place_asian">
+        <item>azjatycka</item>
+    </string-array>
+    <string-array name="place_ice_cream">
+        <item>lody</item>
+    </string-array>
+    <string-array name="place_restaurant">
+        <item>restauracja</item>
+        <item>restauracje</item>
+    </string-array>
+    <string-array name="place_cafe">
+        <item>kawiarnia</item>
+        <item>kawa</item>
+    </string-array>
+    <string-array name="place_bar">
+        <item>bar</item>
+        <item>pub</item>
+    </string-array>
+    <string-array name="place_fast_food">
+        <item>fast food</item>
+    </string-array>
+    <string-array name="place_pharmacy">
+        <item>apteka</item>
+    </string-array>
+    <string-array name="place_atm">
+        <item>bankomat</item>
+    </string-array>
+    <string-array name="place_bank">
+        <item>bank</item>
+    </string-array>
+    <string-array name="place_fuel">
+        <item>paliwo</item>
+        <item>stacja paliw</item>
+    </string-array>
+    <string-array name="place_parking">
+        <item>parking</item>
+    </string-array>
+    <string-array name="place_charging">
+        <item>ładowarka</item>
+    </string-array>
+    <string-array name="place_hospital">
+        <item>szpital</item>
+    </string-array>
+    <string-array name="place_car_wash">
+        <item>myjnia</item>
+    </string-array>
+    <string-array name="place_supermarket">
+        <item>sklep spożywczy</item>
+        <item>sklep</item>
+    </string-array>
+    <string-array name="place_bakery">
+        <item>piekarnia</item>
+    </string-array>
+    <string-array name="place_mechanic">
+        <item>mechanik</item>
+        <item>warsztat</item>
+    </string-array>
+    <string-array name="place_hotel">
+        <item>hotel</item>
+        <item>nocleg</item>
+    </string-array>
+    <string-array name="place_museum">
+        <item>muzeum</item>
+    </string-array>
+    <string-array name="place_park">
+        <item>park</item>
+    </string-array>
 </resources>

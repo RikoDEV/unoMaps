@@ -71,29 +71,21 @@ fun turnAt(turns: List<Turn>, point: Point): Turn? =
 fun laneDistance(turn: Turn, speedKmh: Int?): Double =
     if (turn.motorway) 2_000.0 else maxOf(300.0, (speedKmh ?: 0) / 3.6 * 20)
 
+/** Which lanes to take, as a string array and the place in it. */
+data class LaneAdvice(val words: Int, val index: Int)
+
 /**
  * "Use the two right lanes", or null when there is nothing to choose or the good lanes are not one block at an edge
  * or in the middle.
  */
-fun lanePhrase(lanes: List<Lane>, polish: Boolean): String? {
+fun laneAdvice(lanes: List<Lane>): LaneAdvice? {
     val good = lanes.indices.filter { lanes[it].good }
     val count = good.size
     if (count !in 1..3 || count == lanes.size || good.last() - good.first() != count - 1) return null
     val side = when {
-        good.first() == 0 -> "left"
-        good.last() == lanes.lastIndex -> "right"
-        else -> "middle"
+        good.first() == 0 -> R.array.lanes_left
+        good.last() == lanes.lastIndex -> R.array.lanes_right
+        else -> R.array.lanes_middle
     }
-    return if (polish) {
-        val word = mapOf("left" to "lew", "right" to "praw", "middle" to "środkow").getValue(side)
-        when (count) {
-            1 -> "Zajmij ${word}y pas."
-            else -> "Zajmij ${if (count == 2) "dwa" else "trzy"} ${word}e pasy."
-        }
-    } else {
-        when (count) {
-            1 -> "Use the $side lane."
-            else -> "Use the ${if (count == 2) "two" else "three"} $side lanes."
-        }
-    }
+    return LaneAdvice(side, count - 1)
 }

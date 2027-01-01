@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
@@ -52,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,10 +68,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-/** Whether the app is being read in Polish, for the words that are searched by. */
-@Composable
-fun polish(): Boolean = LocalConfiguration.current.locales[0].language == "pl"
-
 /**
  * The search, over the whole screen: what has been searched and saved before, what the typed letters could mean, and a
  * way to choose a spot on the map instead. `onNearby` is given the kind of place to look for, or null for the saved ones.
@@ -85,7 +81,8 @@ fun SearchPage(
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val typed = model.typed
-    val polish = polish()
+    val resources = LocalResources.current
+    val word = { type: PlaceType -> resources.getStringArray(type.words).first() }
     // The cursor goes to the end of words put there for the user.
     var field by remember { mutableStateOf(TextFieldValue(typed, TextRange(typed.length))) }
     if (field.text != typed) field = TextFieldValue(typed, TextRange(typed.length))
@@ -163,8 +160,8 @@ fun SearchPage(
                     }
                     items(earlier) { QueryRow(it, typed, R.drawable.ic_s_clock, { submit(it) }) { model.type(it, near) } }
                     item { QueryRow(typed.trim(), "", R.drawable.ic_search, { submit(typed) }) { model.type(typed, near) } }
-                    items(typesBeginning(typed, polish)) { type ->
-                        val word = type.word(polish)
+                    items(typesBeginning(typed, word)) { type ->
+                        val word = word(type)
                         QueryRow(word, typed, R.drawable.ic_search, { submit(word) }) { model.type("$word ", near) }
                     }
                     items(model.suggestions.filterNot { found -> savedFit.any { it.sameSpot(found) } }.take(8)) {

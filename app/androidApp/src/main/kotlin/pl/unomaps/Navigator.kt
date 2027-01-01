@@ -40,7 +40,6 @@ import com.stadiamaps.ferrostar.core.service.FerrostarForegroundServiceManager
 import java.io.IOException
 import java.time.Duration
 import java.time.LocalDateTime
-import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +79,11 @@ class Navigator(private val app: Application) {
     private val device = Positions(app)
     private val simulator = SimulatedLocationProvider()
     private val locations = NavigationLocationProvider(device, simulator)
-    private val polish get() = Locale.getDefault().language == "pl"
+    private val exitWords
+        get() = ExitWords(
+            app.resources.getStringArray(R.array.router_ordinals).asList(),
+            app.getString(R.string.router_exit_phrase), app.getString(R.string.router_then),
+        )
     private val engine = Voice(app).apply { settings = WarningSettings.fromJson(prefs.getString("warnings", null)) }
 
     /** Speaks as the library asks, adding which lanes to take, which its sentences leave out. */
@@ -183,6 +186,13 @@ class Navigator(private val app: Application) {
             }
             routedByPhone = phone && blind
             unpavedAnyway = lifted
+            if (response.isSuccessful) body = body?.let { found ->
+                countExits(found.decodeToString(), exitWords) { question ->
+                    Backend.ask("/v1/match", question, server = server, soon = true) {
+                        http("${BuildConfig.VALHALLA_URL}/trace_attributes", question, 5_000)
+                    }
+                }.toByteArray()
+            }
             if (response.isSuccessful && body != null) {
                 try {
                     // Newest first; the cap keeps a day of re-routing from piling up.
@@ -296,7 +306,7 @@ class Navigator(private val app: Application) {
             // Never a car's route for a truck.
             if (trucks.driving) "truck" else "auto",
             routeOptions(
-                Locale.getDefault().language, avoidTolls, avoidMotorways, avoidFerries, avoidUnpaved, trucks.current?.costing(),
+                app.getString(R.string.router_language), avoidTolls, avoidMotorways, avoidFerries, avoidUnpaved, trucks.current?.costing(),
             ),
         ),
         httpClient = http,
@@ -1056,7 +1066,8 @@ class Navigator(private val app: Application) {
         // Only where there is still time to change lane, and not so early that it is forgotten.
         if (instruction.triggerDistanceBeforeManeuver !in 150.0..2_100.0) return instruction
         val trip = core.state.value.tripState as? TripState.Navigating ?: return instruction
-        val phrase = upcoming(trip)?.let { lanePhrase(it.lanes, polish) } ?: return instruction
+        val advice = upcoming(trip)?.let { laneAdvice(it.lanes) } ?: return instruction
+        val phrase = app.resources.getStringArray(advice.words)[advice.index]
         return instruction.copy(text = "${instruction.text} $phrase", ssml = null)
     }
 

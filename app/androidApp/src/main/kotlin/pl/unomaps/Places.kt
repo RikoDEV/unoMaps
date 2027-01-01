@@ -266,7 +266,7 @@ object PlaceApi {
         // so for those only the names that say so are left.
         when {
             PlaceIndex.holdsAny() -> PlaceIndex.ofType(type, near)
-            type.key == "cuisine" -> named(type.words.first(), near)
+            type.key == "cuisine" -> named(type.values.first().replace('_', ' '), near)
             else -> tagged(type.values.map { "${type.key}:$it" }, near, unnamed)
         }
     }

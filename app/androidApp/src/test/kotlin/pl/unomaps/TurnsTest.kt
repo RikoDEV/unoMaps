@@ -47,13 +47,13 @@ class TurnsTest {
 
     @Test
     fun saysWhichLanes() {
-        assertEquals("Use the right lane.", lanePhrase(lanes("..x"), polish = false))
-        assertEquals("Zajmij dwa lewe pasy.", lanePhrase(lanes("xx."), polish = true))
-        assertEquals("Zajmij prawy pas.", lanePhrase(lanes(".x"), polish = true))
-        assertEquals("Zajmij środkowy pas.", lanePhrase(lanes(".x."), polish = true))
-        assertNull(lanePhrase(lanes("xx"), polish = false))
-        assertNull(lanePhrase(lanes("x.x"), polish = false))
-        assertNull(lanePhrase(emptyList(), polish = false))
+        assertEquals(LaneAdvice(R.array.lanes_right, 0), laneAdvice(lanes("..x")))
+        assertEquals(LaneAdvice(R.array.lanes_left, 1), laneAdvice(lanes("xx.")))
+        assertEquals(LaneAdvice(R.array.lanes_right, 0), laneAdvice(lanes(".x")))
+        assertEquals(LaneAdvice(R.array.lanes_middle, 0), laneAdvice(lanes(".x.")))
+        assertNull(laneAdvice(lanes("xx")))
+        assertNull(laneAdvice(lanes("x.x")))
+        assertNull(laneAdvice(emptyList()))
     }
 
     @Test

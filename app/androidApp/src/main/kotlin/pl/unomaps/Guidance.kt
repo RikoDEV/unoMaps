@@ -19,7 +19,7 @@ fun routeOptions(
     // A ban, but for the roads the drive starts and ends on: see `withUnpaved`.
     if (avoidUnpaved) auto.put("exclude_unpaved", true)
     return JSONObject()
-        .put("language", if (language == "pl") "pl-PL" else "en-US")
+        .put("language", language)
         .put("units", "kilometers")
         // Without this the server leaves lane guidance out.
         .put("turn_lanes", true)

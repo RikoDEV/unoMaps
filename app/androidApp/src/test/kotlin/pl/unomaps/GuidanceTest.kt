@@ -20,10 +20,10 @@ class GuidanceTest {
 
     @Test
     fun asksForWhatTheDriverWantsToAvoid() {
-        val plain = JSONObject(routeOptions("pl", avoidTolls = false, avoidMotorways = false))
+        val plain = JSONObject(routeOptions("pl-PL", avoidTolls = false, avoidMotorways = false))
         assertEquals("pl-PL", plain.getString("language"))
         assertEquals(0, plain.getJSONObject("costing_options").getJSONObject("auto").length())
-        val avoiding = JSONObject(routeOptions("de", avoidTolls = true, avoidMotorways = true))
+        val avoiding = JSONObject(routeOptions("en-US", avoidTolls = true, avoidMotorways = true))
         assertEquals("en-US", avoiding.getString("language"))
         val auto = avoiding.getJSONObject("costing_options").getJSONObject("auto")
         assertEquals(0, auto.getInt("use_tolls"))
@@ -33,7 +33,7 @@ class GuidanceTest {
     @Test
     fun keepsOffFerriesAndUnpavedRoadsUntilThereIsNoOtherWay() {
         val truck = JSONObject().put("height", 4.0)
-        val asked = routeOptions("pl", false, false, avoidFerries = true, avoidUnpaved = true, truck = truck)
+        val asked = routeOptions("pl-PL", false, false, avoidFerries = true, avoidUnpaved = true, truck = truck)
         val costs = JSONObject(asked).getJSONObject("costing_options").getJSONObject("truck")
         assertEquals(0, costs.getInt("use_ferry"))
         assertTrue(costs.getBoolean("exclude_unpaved"))
@@ -41,12 +41,12 @@ class GuidanceTest {
         assertFalse(eased.has("exclude_unpaved"))
         assertEquals(0, eased.getInt("use_ferry"))
         assertEquals(4.0, eased.getDouble("height"), 0.0)
-        assertNull(withUnpaved(routeOptions("pl", true, true, avoidFerries = true)))
+        assertNull(withUnpaved(routeOptions("pl-PL", true, true, avoidFerries = true)))
     }
 
     @Test
     fun asksForOtherRoutesAtATimeThatStandsStill() {
-        val sent = JSONObject(leavingAt(routeOptions("pl", false, false), java.time.LocalDateTime.of(2026, 1, 2, 3, 4, 59)))
+        val sent = JSONObject(leavingAt(routeOptions("pl-PL", false, false), java.time.LocalDateTime.of(2026, 1, 2, 3, 4, 59)))
         assertEquals(2, sent.getInt("alternates"))
         assertEquals(3, sent.getJSONObject("date_time").getInt("type"))
         assertEquals("2026-01-02T03:04", sent.getJSONObject("date_time").getString("value"))

@@ -1,5 +1,6 @@
 package pl.unomaps
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalConfiguration
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
@@ -53,8 +54,11 @@ fun ListBadge(list: SavedList) {
 
 /** What a place is, in words: its cuisine where it has one, else its kind. Null for what has neither. */
 @Composable
-fun placeLabel(place: Place): String? = place.extras["cuisine"]?.let { cuisineWords(it, polish()) }
-    ?: lookOf(place.kind).label?.let { stringResource(it) }
+fun placeLabel(place: Place): String? {
+    val resources = LocalResources.current
+    return place.extras["cuisine"]?.let { tag -> cuisineWords(tag) { resources.getStringArray(it.words).first() } }
+        ?: lookOf(place.kind).label?.let { stringResource(it) }
+}
 
 /** "Open · Closes 21:00", in green or red; nothing where the hours are not known. */
 @Composable

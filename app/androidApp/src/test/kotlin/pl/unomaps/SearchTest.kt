@@ -7,6 +7,45 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SearchTest {
+    // The resource arrays, in the order of PLACE_TYPES.
+    private val names = listOf(
+        "sushi",
+        "pizza",
+        "kebab",
+        "burger",
+        "ramen",
+        "chinese",
+        "italian",
+        "indian",
+        "thai",
+        "vietnamese",
+        "asian",
+        "ice_cream",
+        "restaurant",
+        "cafe",
+        "bar",
+        "fast_food",
+        "pharmacy",
+        "atm",
+        "bank",
+        "fuel",
+        "parking",
+        "charging",
+        "hospital",
+        "car_wash",
+        "supermarket",
+        "bakery",
+        "mechanic",
+        "hotel",
+        "museum",
+        "park",
+    )
+    private val english: (PlaceType) -> String = { strings("values", "place_" + names[PLACE_TYPES.indexOf(it)]).first() }
+    private val polish: (PlaceType) -> String = { strings("values-pl", "place_" + names[PLACE_TYPES.indexOf(it)]).first() }
+    private val known = PLACE_TYPES.zip(names).associate { (type, name) ->
+        type to strings("values", "place_$name") + strings("values-pl", "place_$name")
+    }
+
     // A Tuesday that is no holiday.
     private val noon = LocalDateTime.of(2026, 11, 17, 12, 0)
 
@@ -15,21 +54,21 @@ class SearchTest {
 
     @Test
     fun aQueryForAKindIsReadInEitherLanguage() {
-        assertEquals("cuisine" to "", readQuery("Sushi")?.let { it.type.key to it.where })
-        assertEquals("wieliczka", readQuery("sushi Wieliczka")?.where)
-        assertEquals(listOf("pharmacy"), readQuery("apteka")?.type?.values)
-        assertEquals(listOf("chinese"), readQuery("chinska")?.type?.values)
-        assertEquals(listOf("fuel"), readQuery("gas station")?.type?.values)
-        assertNull(readQuery("Marszałkowska 10"))
-        assertNull(readQuery("sushimaster"))
-        assertEquals("[\"cuisine\"~\"sushi\"]", readQuery("sushi")?.type?.filter)
+        assertEquals("cuisine" to "", readQuery("Sushi", known)?.let { it.type.key to it.where })
+        assertEquals("wieliczka", readQuery("sushi Wieliczka", known)?.where)
+        assertEquals(listOf("pharmacy"), readQuery("apteka", known)?.type?.values)
+        assertEquals(listOf("chinese"), readQuery("chinska", known)?.type?.values)
+        assertEquals(listOf("fuel"), readQuery("gas station", known)?.type?.values)
+        assertNull(readQuery("Marszałkowska 10", known))
+        assertNull(readQuery("sushimaster", known))
+        assertEquals("[\"cuisine\"~\"sushi\"]", readQuery("sushi", known)?.type?.filter)
     }
 
     @Test
     fun wordsAreCompletedToKinds() {
-        assertEquals(listOf("sushi"), typesBeginning("sus", polish = false).map { it.word(false) })
-        assertEquals(listOf("apteka"), typesBeginning("apt", polish = true).map { it.word(true) })
-        assertEquals(emptyList<PlaceType>(), typesBeginning("s", polish = false))
+        assertEquals(listOf("sushi"), typesBeginning("sus", english).map(english))
+        assertEquals(listOf("apteka"), typesBeginning("apt", polish).map(polish))
+        assertEquals(emptyList<PlaceType>(), typesBeginning("s", english))
     }
 
     @Test
@@ -79,7 +118,7 @@ class SearchTest {
         val tagged = parseOverpass(answer, "?", Point(52.0, 21.0)).single()
         assertEquals("node/7", tagged.extras["osm"])
         assertEquals("https://m.example", tagged.extras["menu"])
-        assertEquals("Sushi, ramen", cuisineWords(tagged.extras.getValue("cuisine"), polish = false))
+        assertEquals("Sushi, ramen", cuisineWords(tagged.extras.getValue("cuisine"), english))
         val listed = parseListed("A\tamenity=restaurant\t\t\t\t52\t21\t\t\t\t\tcuisine=sushi\u001ftakeaway=yes")!!
         assertEquals(mapOf("cuisine" to "sushi", "takeaway" to "yes"), listed.place().extras)
     }
