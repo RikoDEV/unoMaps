@@ -133,19 +133,10 @@ Back up the `issuer` and `node` volumes: they hold the keys and the reports.
 ### A small server
 
 [deploy/docker-compose.yml](../../deploy/docker-compose.yml) is a whole server in one file, without a copy of this
-repository. It takes road data built on another computer, and asks public services for search. They see your server and
+repository. It takes the road data of Poland ready built, and asks public services for search. They see your server and
 what is searched for, never the phones. The node keeps answers for a while and limits how often it asks, but their
-fair-use rules apply, so this is for a small number of users. With all of Poland it wants 4 GB of memory and 20 GB of
-disk, Docker Engine 25 and Compose 2.24 or newer, and Traefik already running.
-
-Build the road data on a computer with Docker (Linux containers), 16 GB of memory and a copy of this repository. In
-`.env` there set `COMPOSE_FILE=docker-compose.yml:docker-compose.map.yml` and `UNOMAPS_CONTACT`, then:
-
-```sh
-docker compose run --rm import                                 # builds the road data
-docker compose run --rm -v "${PWD}:/copy" tiles export         # writes unomaps-map.tar.gz here
-docker compose stop valhalla
-```
+fair-use rules apply, so this is for a small number of users. It wants 4 GB of memory and 20 GB of disk, Docker Engine
+25 and Compose 2.24 or newer, and Traefik already running.
 
 On the server, in a folder of its own:
 
@@ -153,15 +144,24 @@ On the server, in a folder of its own:
 curl -fO https://raw.githubusercontent.com/RikoDEV/unoMaps/main/deploy/docker-compose.yml
 ```
 
-Change the settings at the top of that file, copy `unomaps-map.tar.gz` beside it, and start:
+Change the settings at the top of that file and start:
 
 ```sh
 docker compose up -d
 ```
 
-For a newer server, `docker compose pull node issuer && docker compose up -d`. For a newer map, run
-`docker compose run --rm tiles rebuild` on the computer, then the three commands above; replace the file on the server and
-run `docker compose up -d --force-recreate`.
+The map is an image, `ghcr.io/rikodev/unomaps-map:pl`, which [a workflow](../../.github/workflows/map.yml) builds and
+checks every week. For a newer map and server:
+
+```sh
+docker compose pull && docker compose up -d --force-recreate
+```
+
+Run weekly by cron, that keeps the server current; routes pause while a new map is unpacked. Each build is also tagged
+by its day (`pl-20270104`): to go back, name that tag in the file's `unpack` service.
+
+For another country, build the map yourself: fork the repository and change the workflow and its check, or use the
+large setup above.
 
 ### Search and places nearby
 

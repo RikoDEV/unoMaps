@@ -1,11 +1,10 @@
 # unoMaps on a small server, behind a Traefik that is already running. This file needs nothing else of the repository.
-# Change the settings below and put unomaps-map.tar.gz beside it (see "A small server" in docs/wiki/Running-a-Server.md),
-# then:
+# Change the settings below (see "A small server" in docs/wiki/Running-a-Server.md), then:
 #
 #   docker compose up -d
 #
-# Needs Docker Engine 25 and Compose 2.24, or newer. A newer map: replace unomaps-map.tar.gz, then
-# docker compose up -d --force-recreate. Map data is © OpenStreetMap contributors, ODbL.
+# Needs Docker Engine 25 and Compose 2.24, or newer. A newer map and server, which the map's image brings every week:
+# docker compose pull && docker compose up -d --force-recreate. Map data is © OpenStreetMap contributors, ODbL.
 
 name: unomaps
 
@@ -100,31 +99,25 @@ services:
       start_period: 2m
       start_interval: 2s
 
-  # Unpacks unomaps-map.tar.gz when there is one it has not unpacked yet, then stops.
+  # Puts the map from its image into the volume when it is not the one there, then stops.
   unpack:
-    <<: *router
-    volumes: ["map:/map", ".:/copy:ro"]
+    image: ghcr.io/rikodev/unomaps-map:pl
+    volumes: ["map:/map"]
     command:
-      - bash
+      - sh
       - -euc
       - |
-        copy=/copy/unomaps-map.tar.gz
-        if [ ! -e $$copy ]; then
-          [ -e /map/imported ] && { echo "no newer map to unpack"; exit 0; }
-          echo "no map: put unomaps-map.tar.gz beside docker-compose.yml" >&2
-          exit 1
-        fi
-        this=$$(stat -c '%s %Y' $$copy)
-        if [ -e /map/imported ] && [ "$$(cat /map/unpacked 2>/dev/null)" = "$$this" ]; then
+        if cmp -s /data/version /map/version; then
           echo "the map is unpacked already"
           exit 0
         fi
-        # A copy still on its way must not cost the map that is here.
-        gzip -t $$copy
-        rm -rf /map/unpacked /map/built /map/imported /map/tiles /map/places
-        tar -C /map --no-same-owner -xzf $$copy
-        echo "$$this" > /map/unpacked
-        echo "the map is unpacked"
+        rm -rf /map/version /map/unpacked /map/tiles /map/places
+        for file in /data/*; do
+          [ "$$file" = /data/version ] || cp -a "$$file" /map/
+        done
+        # Last, so that a copy cut short is done again.
+        cp /data/version /map/version
+        echo "the map is unpacked: $$(cat /map/version)"
 
 volumes:
   issuer:
